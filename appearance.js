@@ -2,11 +2,11 @@
   'use strict';
   const KEY = 'max-note-appearance-v1';
   const THEMES = Object.freeze({
-    moc: {label: 'Mộc xanh', color: '#142b28'},
-    bien: {label: 'Biển xanh', color: '#162f51'},
-    nang: {label: 'Nắng ấm', color: '#4c3028'},
-    tim: {label: 'Tím nhẹ', color: '#33264b'},
-    dem: {label: 'Đêm sâu', color: '#0a131c'},
+    moc: {label: 'Mộc xanh', color: '#0a2025'},
+    bien: {label: 'Biển xanh', color: '#101c32'},
+    nang: {label: 'Nắng ấm', color: '#201724'},
+    tim: {label: 'Tím nhẹ', color: '#17152b'},
+    dem: {label: 'Đêm sâu', color: '#10192a'},
   });
   const DENSITIES = Object.freeze(['relaxed', 'compact']);
   const DEFAULT = Object.freeze({theme: 'moc', density: 'relaxed'});
