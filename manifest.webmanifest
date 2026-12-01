@@ -1,1 +1,16 @@
-{"name":"Max Note — Daily Tasks","short_name":"Max Note","start_url":"/","display":"standalone","background_color":"#f5f7f4","theme_color":"#142b28","icons":[{"src":"/icon.svg","type":"image/svg+xml","sizes":"any","purpose":"any"}]}
+{
+  "name": "Max Note — 16-bit Command Center",
+  "short_name": "Max Note",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c1720",
+  "theme_color": "#0a2025",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ]
+}
