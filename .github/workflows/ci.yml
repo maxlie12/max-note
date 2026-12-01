@@ -23,6 +23,9 @@ jobs:
           node --check appearance.js
           node --check test.js
           node test.js
+          node --check observer.js
+          node --check scripts/observer-server.cjs
+          node --test scripts/observer-test.cjs
           node --check scripts/check-agent-kit.mjs
           node scripts/check-agent-kit.mjs
 
