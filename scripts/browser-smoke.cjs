@@ -174,8 +174,44 @@ async function failedWriteScenario(browser) {
   console.log('PASS write-failure: task status/delete/create/reflection rolled back; reload preserved original');
   await context.close();
 }
+async function officeScenario(browser) {
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const page=await context.newPage();
+  await openWithRetry(page);
+  await addTask(page,'Existing task');
+  const snapshot=()=>page.evaluate(()=>localStorage.getItem('max-note-mvp-v1'));
+  const before=await snapshot();
+  await tab(page,'office');
+  assert.equal(await page.locator('.office-room').count(),4);
+  assert.equal(await snapshot(),before,'office must not write');
+  const input=page.locator('#office-input'),preview=page.locator('#office-preview');
+  await input.fill('{bad');await preview.click();
+  assert.equal(await page.locator('#office-proposals button').count(),0);
+  assert.equal(await snapshot(),before);
+  const items=[{title:'Existing task',project:'main',priority:1},{title:'Proposed task',project:'atlas',priority:2,next:'Check evidence'}];
+  await input.fill(JSON.stringify(items));await preview.click();
+  assert.equal(await snapshot(),before,'preview must not write');
+  await page.locator('#office-proposals button').first().click();
+  assert.match(await page.locator('#office-message').textContent(),/Đã có task/);
+  assert.equal(await snapshot(),before);
+  await page.locator('#office-proposals button').nth(1).click();
+  const data=JSON.parse(await snapshot());
+  assert.equal(data.tasks.length,2);
+  assert.equal(data.tasks[1].status,'todo');
+  assert.deepEqual(data.tasks[0],JSON.parse(before).tasks[0]);
+  await page.reload();await tab(page,'office');
+  assert.match(await page.locator('#office-rooms').textContent(),/Proposed task/);
+  await input.fill(JSON.stringify([{title:'Quota task',project:'atlas',priority:2}]));await preview.click();
+  await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='max-note-mvp-v1')throw Error('Quota');return original.call(this,k,v)}});
+  await page.locator('#office-proposals button').first().click();
+  assert.equal(JSON.parse(await snapshot()).tasks.length,2);
+  assert.match(await page.locator('#notice').textContent(),/hoàn tác/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1),false);
+  console.log('PASS office: read-only preview, duplicate rejection, single add, reload, quota rollback');
+  await context.close();
+}
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); }
+  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await officeScenario(browser); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
