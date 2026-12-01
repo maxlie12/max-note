@@ -42,3 +42,6 @@ The local companion serves only allowlisted app assets and one GET-only sanitize
 **Storage:** local and Vercel origins are different, so their tasks are separate. No data is copied or migrated automatically. Existing v1 backup remains compatible; export first if deliberately transferring. No client or workplace data belongs in this public repository.
 
 Validation: `node --test scripts/observer-test.cjs`; mocked snapshots only. Verify the actual Habblaud installation and iOS separately before expanding scope. For remote mobile access, design authenticated, minimal read-only transport separately; never expose the terminal or raw session logs.
+
+### Office arcade skin
+The Office tab uses an isolated, dependency-free dark 8-bit skin, with decorative CSS pixel rooms and provider sprites. Task counters and live agent counters are distinct; live counters show `—` until a validated snapshot arrives and again on disconnect. Running-command counts may overlap working agents. Vietnamese labels remain in readable system fonts; no external pixel font, tracking, or assets are requested. Other appearance presets and backup schema remain unchanged.
