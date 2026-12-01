@@ -27,3 +27,18 @@ Validation: `node --check logic.js`, `node --check appearance.js`, `node --check
 - Backups remain version 1 and old files are accepted, with optional `focusDate` and `completedAt`. Existing task text, projects, due dates and reflections are unchanged. Same storage key (`max-note-mvp-v1`), domain and local-first behavior.
 - `node test.js` covers migration, day rollover, timezone boundary, Done/reopen transitions, summary accuracy and backup round trip.
 - Still no server, login, automatic AI execution, voice, or cross-device sync. Test on actual iPhone/Safari before considering P0 entirely signed off.
+
+## Live Observer (experimental, local only)
+
+The Office tab keeps manual tasks and live sessions separate. Habblaud's existing GET /api/snapshot is the source of session status. The local companion polls it only when the user presses Connect, at roughly five-second intervals; it does not change Habblaud settings or call write, terminal, permission or message endpoints.
+
+1. On the personal computer running Claude Code/Codex, start Habblaud on its default loopback address `127.0.0.1:4747`. Disable demo mode and check source health.
+2. Check out the Observer branch of Max Note. With Node 22+, run `node scripts/observer-server.cjs` from its root.
+3. On that same computer open `http://127.0.0.1:4748/`, choose Văn phòng, then Kết nối. Stop disconnects only the viewer; it does not stop agents.
+4. Online Vercel pages remain disconnected. Do NOT expose port 4748, disable Habblaud's CORS/host guards, or reverse-proxy the companion to the Internet.
+
+The local companion serves only allowlisted app assets and one GET-only sanitized snapshot. It binds loopback, rejects foreign Host/Origin, refuses demo/malformed snapshots and drops raw prompts, command arguments, paths, accounts and transcripts. Project labels can still be private: do not share screenshots unnecessarily. Unknown/unhealthy sources are not counted as verified running. Last activity time is not a per-agent heartbeat; a long-running command may be silent. A completed subagent does not imply a completed task. There is no task/session binding, automated task completion or remote control yet.
+
+**Storage:** local and Vercel origins are different, so their tasks are separate. No data is copied or migrated automatically. Existing v1 backup remains compatible; export first if deliberately transferring. No client or workplace data belongs in this public repository.
+
+Validation: `node --test scripts/observer-test.cjs`; mocked snapshots only. Verify the actual Habblaud installation and iOS separately before expanding scope. For remote mobile access, design authenticated, minimal read-only transport separately; never expose the terminal or raw session logs.
