@@ -210,8 +210,35 @@ async function officeScenario(browser) {
   console.log('PASS office: read-only preview, duplicate rejection, single add, reload, quota rollback');
   await context.close();
 }
+async function liveObserverScenario(browser) {
+  const {createServer}=require('./observer-server.cjs');
+  const snapshot=()=>({serverTime:Date.now(),meta:{demo:false,sources:[{provider:'claude',ok:true},{provider:'codex',ok:true}]},rooms:[{id:'a',name:'Synthetic Atlas'},{id:'b',name:'Synthetic Learning'}],agents:[{roomId:'a',status:'working',activity:{kind:'edit'},lastEventAt:Date.now()},{roomId:'b',provider:'codex',status:'shell',shells:[{}],lastEventAt:Date.now()}]});
+  let demo=false;
+  const server=createServer({fetchSnapshot:async()=>{const data=snapshot();data.meta.demo=demo;return data}});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(4748,'127.0.0.1',resolve)});
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  try{
+    const page=await context.newPage();
+    await page.goto('http://127.0.0.1:4748/');
+    await tab(page,'office');
+    const before=await page.evaluate(()=>localStorage.getItem('max-note-mvp-v1'));
+    await page.locator('#observer-start').click();
+    await page.locator('#observer-agents').getByText('Synthetic Atlas').waitFor();
+    await page.locator('#observer-filter').selectOption('shell');
+    assert.equal(await page.locator('#observer-agents').getByText('Synthetic Atlas').count(),0);
+    await page.locator('#observer-agents').getByText('Synthetic Learning').waitFor();
+    demo=true;
+    await page.locator('#observer-status').getByText(/Mất kết nối/).waitFor({timeout:15000});
+    assert.equal(await page.locator('#observer-agents').getByText('Synthetic Learning').count(),0);
+    await page.locator('#observer-stop').click();
+    assert.match(await page.locator('#observer-status').textContent(),/Đã ngắt/);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('max-note-mvp-v1')),before);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1),false);
+    console.log('PASS live observer: fixture, filter, demo disconnect, no task mutation');
+  }finally{await context.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}
+}
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await officeScenario(browser); }
+  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await officeScenario(browser); await liveObserverScenario(browser); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
