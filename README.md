@@ -43,5 +43,10 @@ The local companion serves only allowlisted app assets and one GET-only sanitize
 
 Validation: `node --test scripts/observer-test.cjs`; mocked snapshots only. Verify the actual Habblaud installation and iOS separately before expanding scope. For remote mobile access, design authenticated, minimal read-only transport separately; never expose the terminal or raw session logs.
 
-### Office arcade skin
-The Office tab uses an isolated, dependency-free dark 8-bit skin, with decorative CSS pixel rooms and provider sprites. Task counters and live agent counters are distinct; live counters show `—` until a validated snapshot arrives and again on disconnect. Running-command counts may overlap working agents. Vietnamese labels remain in readable system fonts; no external pixel font, tracking, or assets are requested. Other appearance presets and backup schema remain unchanged.
+### 16-bit Command Center
+
+All five screens (Hôm nay, Ghi nhanh, Dự án, Văn phòng, Review), app icon, form controls, task cards and telemetry share a layered, dependency-free 16-bit console skin. The five existing appearance presets now use coordinated dark palettes; selected theme and compact/relaxed density still persist via the original appearance key. Vietnamese text remains in system fonts and HUD numerals use monospace. CSS room/sprite artwork is decorative, not a claim of additional live agents.
+
+Task counters are separate from agent counters; live counters show `—` until a validated snapshot arrives and again on disconnect. Running-command counts can overlap working agents. No remote assets, telemetry, new dependencies, storage migrations or observer transport changes. Existing localStorage task data and backup v1 remain compatible.
+
+Release checks: all five tabs and palettes, compact mode, 320/390/1024px layouts, browser task workflow, observer mock, unchanged task storage and persistence. Actual iOS Safari and the user's running Habblaud installation still require device verification.
