@@ -218,6 +218,43 @@ async function officeScenario(browser) {
   console.log('PASS office: read-only preview, duplicate rejection, single add, reload, quota rollback');
   await context.close();
 }
+async function fullSkinScenario(browser) {
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  try {
+    const page=await context.newPage(),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await openWithRetry(page);
+    await addTask(page,'Skin test task');
+    const before=await page.evaluate(()=>localStorage.getItem('max-note-mvp-v1'));
+    assert.match(await page.title(),/16-bit Command Center/);
+    assert.equal(await page.locator('#today-stats .metric-tile').count(),3);
+    assert.equal(await page.locator('#other-tasks [data-task-state="todo"] .task-state').count(),1);
+    await page.locator('#appearance-picker summary').click();
+    for(const palette of ['moc','bien','nang','tim','dem']){
+      await page.locator('[data-theme-choice="'+palette+'"]').click();
+      assert.equal(await page.locator('html').getAttribute('data-theme'),palette);
+      assert.equal(await page.locator('html').evaluate(e=>getComputedStyle(e).colorScheme),'dark');
+    }
+    await page.locator('#appearance-density').selectOption('compact');
+    await page.locator('#appearance-picker summary').click();
+    for(const width of [320,390,1024]){
+      await page.setViewportSize({width,height:844});
+      for(const name of ['today','inbox','projects','office','review']){
+        await tab(page,name);
+        assert.equal(await page.locator('#pane-'+name).isVisible(),true);
+        assert.equal(await page.locator('#pane-'+name+' .card').first().evaluate(e=>getComputedStyle(e).borderRadius),'4px');
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1),false,'16-bit '+name+' overflow at '+width);
+      }
+    }
+    assert.equal(await page.locator('#review-status .metric-tile').count(),6);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('max-note-mvp-v1')),before,'theme and tab changes must not mutate tasks');
+    await page.reload();
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'dem');
+    assert.equal(await page.locator('html').getAttribute('data-density'),'compact');
+    assert.deepEqual(errors,[]);
+    console.log('PASS full 16-bit skin: five tabs/palettes, compact mode, 320/390/1024px, task storage unchanged');
+  }finally{await context.close()}
+}
 async function liveObserverScenario(browser) {
   const {createServer}=require('./observer-server.cjs');
   const snapshot=()=>({serverTime:Date.now(),meta:{demo:false,sources:[{provider:'claude',ok:true},{provider:'codex',ok:true}]},rooms:[{id:'a',name:'Synthetic Atlas'},{id:'b',name:'Synthetic Learning'}],agents:[{roomId:'a',status:'working',activity:{kind:'edit'},lastEventAt:Date.now()},{roomId:'b',provider:'codex',status:'shell',shells:[{}],lastEventAt:Date.now()}]});
@@ -254,6 +291,6 @@ async function liveObserverScenario(browser) {
 }
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await officeScenario(browser); await liveObserverScenario(browser); }
+  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await officeScenario(browser); await fullSkinScenario(browser); await liveObserverScenario(browser); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
