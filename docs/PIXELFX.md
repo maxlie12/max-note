@@ -1,0 +1,3 @@
+# PixelFX initial feedback
+
+Baseline 4c1e77cfd458461e537ce29afcae0165db093767. Actual MIT PixelFX 0.3.1 vendored, one short effect recolored. Trigger only after successful task creation, transition to Done or reflection save; no task migration or external network. Toggle stored separately from task backup. Reduced motion, no pointer interception, one canvas only. Acceptance: successful writes show feedback; storage failure, already Done, reload and disabled motion do not; 320/390px layout, keyboard, backups unchanged. CI includes renderer test; browser and real iPhone QA pending. HOLD production; revert PR to roll back.
