@@ -1,0 +1,2 @@
+# Seasonal workspace
+Four local original SVG landscapes; slow edge particles; crossfade on season change; time of day based on browser local clock. Calendar convention Feb–Apr spring, May–Jul summer, Aug–Oct autumn, Nov–Jan winter; illustrative, not weather data. Manual choices stored separately from tasks. Focus, reduced motion, hidden tabs and light/off modes suppress particles; mobile limits to six particles. No remote dependencies. New CI verifies preferences and prior workspace regressions; real iOS and visual preview QA still required. Rollback: revert commit.
