@@ -174,8 +174,56 @@ async function failedWriteScenario(browser) {
   console.log('PASS write-failure: task status/delete/create/reflection rolled back; reload preserved original');
   await context.close();
 }
+async function forestScenario(browser, width, reducedMotion) {
+  const context = await browser.newContext({viewport:{width,height:844},reducedMotion});
+  try{
+    const page = await context.newPage();
+    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    await openWithRetry(page);
+    await addTask(page,'Việc phải giữ khi đổi giao diện');
+    const taskKey=() => page.evaluate(()=>localStorage.getItem('max-note-mvp-v1'));
+    const before=await taskKey();
+    await page.locator('#appearance-picker summary').click();
+    await page.getByRole('button',{name:'Rừng Nấm',exact:true}).click();
+    await page.locator('#forest-title').waitFor({state:'visible'});
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'forest');
+    const frame=()=>page.locator('#forest-canvas').evaluate(c=>c.toDataURL());
+    const original=await frame();
+    assert.ok(await page.locator('#forest-canvas').evaluate(c=>c.getContext('2d').getImageData(120,50,1,1).data[3]),'scene rendered');
+    // Avoid comparing a background off-screen; the animation intentionally pauses.
+    await page.locator('#forest-scene').scrollIntoViewIfNeeded();
+    if (reducedMotion==='reduce') {
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      assert.equal(await frame(), original, 'reduced motion keeps the canvas static');
+    } else {
+      await page.waitForFunction(old=>document.querySelector('#forest-canvas').toDataURL()!==old,original);
+    }
+    const sound=page.locator('#forest-sound');
+    assert.equal(await sound.getAttribute('aria-pressed'),'false');
+    await sound.click();
+    await page.getByRole('button',{name:'Tắt âm nền',exact:true}).waitFor();
+    assert.equal(await sound.getAttribute('aria-pressed'),'true');
+    await sound.click();
+    assert.equal(await sound.getAttribute('aria-pressed'),'false');
+    await sound.click();
+    await page.getByRole('button',{name:'Tắt âm nền',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+    await page.reload();
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'forest');
+    assert.equal(await sound.getAttribute('aria-pressed'),'false','sound must not restart on reload');
+    assert.equal(await taskKey(),before,'theme and sound must not write task storage');
+    await sound.click();
+    await page.getByRole('button',{name:'Tắt âm nền',exact:true}).waitFor();
+    await page.locator('#appearance-picker summary').click();
+    await page.getByRole('button',{name:'Mộc xanh',exact:true}).click();
+    await page.locator('#forest-scene').waitFor({state:'hidden'});
+    assert.equal(await sound.getAttribute('aria-pressed'),'false','leaving the theme stops sound');
+    assert.deepEqual(errors,[]);
+    console.log('PASS Rừng Nấm '+width+': visible art, motion preference, sound toggle and task isolation');
+  } finally {await context.close();}
+}
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); }
+  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await forestScenario(browser,390,'no-preference'); await forestScenario(browser,320,'reduce'); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

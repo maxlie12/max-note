@@ -1,0 +1,18 @@
+/* Original pixel-art theme, independent of task data. */
+[data-theme="forest"]{color-scheme:dark;--ink:#edf1ff;--muted:#b8c4df;--accent:#9be8fa;--accent-contrast:#101933;--bg:#0b1022;--line:#3c466b;--panel:#141c34;--danger:#ffb2c7;--header:#101831;--field-bg:#0d152c;--input-line:#586890;--pill-bg:#242b50;--pill-text:#e1dafd;--active-bg:#31385f;--active-line:#a4a7ee;--edit-bg:#111a33;--focus-ring:#d5c3ff;--notice:#baf4e0;--shadow:0 6px 0 #080c1a;background:radial-gradient(ellipse at 60% 4%,#252048 0,transparent 40rem),var(--bg)}
+#forest-scene{display:none}
+[data-theme="forest"] #forest-scene{display:block}
+[data-theme="forest"] header{padding-block:14px;border-bottom:1px solid #3c466b}
+[data-theme="forest"] .card{border-radius:10px}
+#forest-scene{position:relative;isolation:isolate;overflow:hidden;height:clamp(210px,29vw,288px);border:1px solid #505d88;border-radius:10px;background:#101530;margin-bottom:19px;box-shadow:0 5px 0 #080c1a}
+#forest-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.forest-shade{position:absolute;inset:0;background:linear-gradient(0deg,#080d1e 0%,#080d1efa 4%,#080d1eaa 24%,transparent 55%),linear-gradient(90deg,#0a1023a3,transparent 66%);pointer-events:none}
+.forest-copy{position:absolute;inset:auto 15px 14px;display:flex;justify-content:space-between;align-items:end;gap:12px}
+.forest-copy h2{margin:0;color:#f4f4ff;line-height:1.12;font-size:clamp(1.3rem,4vw,2rem);letter-spacing:-.045em;text-shadow:2px 3px #100c2b}
+.forest-copy p{color:#d9def5;margin:4px 0 0;font-size:12px}
+.forest-copy .forest-eyebrow{color:#a8e8ff;margin:0 0 5px;font:700 10px ui-monospace,monospace;letter-spacing:.13em}
+#forest-sound{flex:none;color:#e8f3ff;border:1px solid #869dd0;background:#1a2545;font-size:12px;padding:7px 9px}
+#forest-sound[aria-pressed="true"]{color:#141b39;background:#a9ebf6}
+#forest-sound-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:601px){.theme-choices{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:360px){.forest-copy{inset:auto 10px 10px;gap:7px}.forest-copy p:not(.forest-eyebrow){max-width:145px}}

@@ -7,6 +7,7 @@
     nang: {label: 'Nắng ấm', color: '#4c3028'},
     tim: {label: 'Tím nhẹ', color: '#33264b'},
     dem: {label: 'Đêm sâu', color: '#0a131c'},
+    forest: {label: 'Rừng Nấm', color: '#101831'},
   });
   const DENSITIES = Object.freeze(['relaxed', 'compact']);
   const DEFAULT = Object.freeze({theme: 'moc', density: 'relaxed'});

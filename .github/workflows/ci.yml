@@ -21,6 +21,7 @@ jobs:
         run: |
           node --check logic.js
           node --check appearance.js
+          node --check forest-theme.js
           node --check test.js
           node test.js
           node --check scripts/check-agent-kit.mjs
