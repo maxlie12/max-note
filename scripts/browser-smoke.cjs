@@ -179,7 +179,7 @@ async function workspaceScenario(browser,width) {
  const page=await context.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openWithRetry(page);await addTask(page,'Workspace check '+width,'atlas');
  await tab(page,'focus');assert.equal(await page.locator('#desk-task-select option').count(),1);
- await page.locator('#desk-task-doing').click();
+ await page.locator('#desk-check-input').fill('Một bước thử');await page.locator('#desk-check-add').click();await page.locator('#desk-checklist input').check();assert.match(await page.locator('#desk-checklist').textContent(),/1\/1 bước/);await page.locator('#desk-task-doing').click();
  await page.locator('#desk-timer-toggle').click();
  await page.waitForFunction(()=>document.querySelector('#desk-timer').textContent!=='25:00');
  await page.locator('#desk-timer-toggle').click();
