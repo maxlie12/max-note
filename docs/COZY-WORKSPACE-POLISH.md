@@ -1,0 +1,3 @@
+# Cozy Workspace polish
+
+Baseline 62b2344 had green CI including browser smoke 320, 390 and 1280px. This follow-up adds responsive dashboard project tiles with actual local counts, a daily review shortcut, mobile Hub summary, two decorative SVG companions, and per-task in-tab scratch drafts. No storage schema changes, no external calls, no fake live agent status. Existing task status and timer remain authoritative. Acceptance: four tiles, actual counts, visible mobile hub, review shortcut, switching drafts isolates contents, reduced motion, no horizontal overflow, core backup and failed-write regressions. CI on new commit and real Safari/iPhone verification remain required. Rollback: revert this commit.

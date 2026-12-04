@@ -2,6 +2,7 @@
   'use strict';
   const KEY = 'max-note-appearance-v1';
   const THEMES = Object.freeze({
+    cozy: {label: 'Cozy 16-bit', color: '#372740'},
     moc: {label: 'Mộc xanh', color: '#142b28'},
     bien: {label: 'Biển xanh', color: '#162f51'},
     nang: {label: 'Nắng ấm', color: '#4c3028'},
@@ -9,7 +10,7 @@
     dem: {label: 'Đêm sâu', color: '#0a131c'},
   });
   const DENSITIES = Object.freeze(['relaxed', 'compact']);
-  const DEFAULT = Object.freeze({theme: 'moc', density: 'relaxed'});
+  const DEFAULT = Object.freeze({theme: 'cozy', density: 'relaxed'});
 
   function normalizeAppearance(input) {
     const o = input && typeof input === 'object' ? input : {};

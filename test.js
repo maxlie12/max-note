@@ -9,9 +9,9 @@ assert.match(n.reviewText([b],'2026-11-11'),/GỢI Ý THEO QUY TẮC/);
 require('./appearance.js');
 const ap=globalThis.MaxNoteAppearance;
 assert.deepEqual(ap.normalizeAppearance({theme:'dem',density:'compact'}),{theme:'dem',density:'compact'});
-assert.deepEqual(ap.normalizeAppearance({theme:'unknown',density:'unsafe'}),{theme:'moc',density:'relaxed'});
-assert.deepEqual(ap.readStored({getItem(){throw Error('storage disabled')}}),{theme:'moc',density:'relaxed'});
-assert.deepEqual(ap.readStored({getItem(){return '{oops'}}),{theme:'moc',density:'relaxed'});
+assert.deepEqual(ap.normalizeAppearance({theme:'unknown',density:'unsafe'}),{theme:'cozy',density:'relaxed'});
+assert.deepEqual(ap.readStored({getItem(){throw Error('storage disabled')}}),{theme:'cozy',density:'relaxed'});
+assert.deepEqual(ap.readStored({getItem(){return '{oops'}}),{theme:'cozy',density:'relaxed'});
 // Daily Workflow regression: legacy backups, timezone, daily focus and done timestamps.
 const t1=n.makeTask({title:'Main task',project:'main'});
 const t2=n.makeTask({title:'Freelance task',project:'freelance'});

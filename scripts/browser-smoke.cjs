@@ -174,8 +174,29 @@ async function failedWriteScenario(browser) {
   console.log('PASS write-failure: task status/delete/create/reflection rolled back; reload preserved original');
   await context.close();
 }
+async function workspaceScenario(browser,width) {
+ const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+ const page=await context.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await openWithRetry(page);await addTask(page,'Workspace check '+width,'atlas');
+ assert.equal(await page.locator('#desk-project-overview .desk-project-tile').count(),4);assert.equal(await page.locator('#desk-review-short-open').isVisible(),true);assert.equal(await page.locator('#desk-hub-mini').isVisible(),true);await tab(page,'focus');assert.equal(await page.locator('#desk-task-select option').count(),1);
+ await page.locator('#desk-check-input').fill('Một bước thử');await page.locator('#desk-check-add').click();await page.locator('#desk-checklist input').check();assert.match(await page.locator('#desk-checklist').textContent(),/1\/1 bước/);await page.locator('#desk-task-doing').click();
+ await page.locator('#desk-timer-toggle').click();
+ await page.waitForFunction(()=>document.querySelector('#desk-timer').textContent!=='25:00');
+ await page.locator('#desk-timer-toggle').click();
+ assert.equal(await page.locator('#desk-timer-state').textContent(),'Tạm dừng');
+ await tab(page,'hub');assert.match(await page.locator('#desk-hub-grid').textContent(),/1 làm/);
+ assert.match(await page.locator('#pane-hub').textContent(),/Chưa kết nối/);
+ await tab(page,'focus');await page.locator('#desk-task-done').click();
+ await tab(page,'hub');assert.match(await page.locator('#desk-hub-grid').textContent(),/1\/1 xong/);
+ await addTask(page,'Draft A '+width,'main');await addTask(page,'Draft B '+width,'main');await tab(page,'focus');const select=page.locator('#desk-task-select');await select.selectOption({label:'Draft A '+width});await page.locator('#desk-scratch').fill('Nháp A');await select.selectOption({label:'Draft B '+width});assert.equal(await page.locator('#desk-scratch').inputValue(),'');await page.locator('#desk-scratch').fill('Nháp B');await select.selectOption({label:'Draft A '+width});assert.equal(await page.locator('#desk-scratch').inputValue(),'Nháp A');await page.locator('#desk-settings').click();await page.locator('#desk-actor-choice').selectOption('witch');await page.locator('#desk-motion-choice').selectOption('off');await page.reload();
+ assert.equal(await page.locator('#desk-companion').getAttribute('data-actor'),'witch');
+ assert.equal(await page.locator('html').getAttribute('data-desk-motion'),'off');await page.locator('#desk-settings').click();await page.locator('#season-choice').selectOption('autumn');await page.locator('#season-light').selectOption('night');await page.reload();assert.equal(await page.locator('html').getAttribute('data-season'),'autumn');assert.equal(await page.locator('html').getAttribute('data-season-light'),'night');assert.equal(await page.locator('.season-edge i').first().evaluate(e=>getComputedStyle(e).animationName),'none');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+ assert.deepEqual(errors,[]);await context.close();console.log('PASS workspace '+width);
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); }
+  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await workspaceScenario(browser,320); await workspaceScenario(browser,390); await workspaceScenario(browser,1280); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

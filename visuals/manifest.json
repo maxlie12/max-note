@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "project": "Max Note",
+  "kind": "original-svg-concepts",
+  "assets": [
+    {
+      "id": "N01",
+      "file": "n01-home.svg",
+      "title": "Home · không gian làm việc",
+      "description": "Minh họa không gian làm việc yên tĩnh."
+    },
+    {
+      "id": "N02",
+      "file": "n02-task-done.svg",
+      "title": "Task complete",
+      "description": "Huy hiệu minh họa, không tạo task thật."
+    },
+    {
+      "id": "N03",
+      "file": "n03-blocked.svg",
+      "title": "Blocked task",
+      "description": "Cảnh báo dịu, không giả lập lỗi."
+    },
+    {
+      "id": "N04",
+      "file": "n04-focus.svg",
+      "title": "Focus · 1–3 mục tiêu",
+      "description": "Minh họa giới hạn ba việc ưu tiên."
+    },
+    {
+      "id": "N05",
+      "file": "n05-review.svg",
+      "title": "End-of-day review",
+      "description": "Không gian nhìn lại cuối ngày."
+    },
+    {
+      "id": "N06",
+      "file": "n06-projects.svg",
+      "title": "Project board",
+      "description": "Bốn nhóm công việc, không phải dữ liệu dashboard."
+    },
+    {
+      "id": "N07",
+      "file": "n07-next-step.svg",
+      "title": "Next small step",
+      "description": "Một bước nhỏ, không tự tạo đầu việc."
+    },
+    {
+      "id": "N08",
+      "file": "n08-local-backup.svg",
+      "title": "Local-first backup",
+      "description": "Minh họa xuất và nhập JSON, không có cloud sync."
+    }
+  ]
+}
