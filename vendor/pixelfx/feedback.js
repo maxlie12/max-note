@@ -5,7 +5,7 @@ let active;
 const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
 function allowed(){
  const root=document.querySelector(".learning-arcade"), toggle=document.getElementById("note-pixelfx-toggle");
- return !document.hidden&&!motion.matches&&(!toggle||toggle.checked)&&
+ return document.documentElement.dataset.deskMotion!=="off"&&!document.hidden&&!motion.matches&&(!toggle||toggle.checked)&&
  (!root||(root.dataset.motion!=="off"&&root.dataset.studyMode!=="focus"&&root.querySelector(".pixel-fx-settings input")?.checked!==false));
 }
 function stop(){if(!active)return;cancelAnimationFrame(active.raf);active.canvas.remove();active=null;}

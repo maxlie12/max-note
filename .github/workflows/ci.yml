@@ -21,6 +21,8 @@ jobs:
         run: |
           node --check logic.js
           node --check appearance.js
+          node --check workspace.js
+          node --test scripts/workspace.test.cjs
           node --check test.js
           node test.js
           node --test vendor/pixelfx/renderer.test.mjs
