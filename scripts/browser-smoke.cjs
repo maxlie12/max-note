@@ -40,12 +40,14 @@ async function scenario(browser, width) {
   const active = await page.locator('#other-tasks .task').count();
   assert.equal(active, 3, label + ' should show three open tasks');
   await page.locator('#today-suggestions button').first().click();
+  await page.locator('#today-tasks .task').first().waitFor();
   assert.equal(await page.locator('#today-tasks .task').count(), 1, 'focus selection should work');
   const focused = page.locator('#today-tasks .task').first();
   await focused.getByRole('button', { name: 'Sửa task' }).click();
   await focused.locator('.edit-pane input').nth(0).fill('Việc đã chỉnh ' + label);
   await focused.locator('.edit-pane select').selectOption('1');
   await focused.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await focused.getByText('Việc đã chỉnh ' + label, { exact: true }).waitFor();
   assert.equal(await focused.locator('.task-title').textContent(), 'Việc đã chỉnh ' + label);
   await focused.getByRole('button', { name: 'Xong', exact: true }).click();
   await tab(page, 'review');
@@ -56,6 +58,7 @@ async function scenario(browser, width) {
   assert.equal(await page.locator('#reflection').inputValue(), 'Bản nháp chưa lưu ' + label,
     'tab switches must preserve unsaved reflection');
   await page.locator('#save-reflection').click();
+  await page.locator('#notice').filter({hasText:'Đã lưu ghi chú hôm nay.'}).waitFor();
   await page.reload();
   await tab(page, 'review');
   assert.equal(await page.locator('#reflection').inputValue(), 'Bản nháp chưa lưu ' + label,
@@ -110,6 +113,7 @@ async function scenario(browser, width) {
   assert.equal(await page.locator('#project-tasks .task').count(), 0);
   await page.locator('#import-file').setInputFiles({name: 'restore.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported))});
   await page.getByText('Đã nhập bản sao lưu.').waitFor();
+  await page.locator('#project-tasks .task').nth(2).waitFor({state:'attached'});
   assert.equal(await page.locator('#project-tasks .task').count(), 3, 'valid import must restore tasks');
   assert.equal(await page.locator('#reflection').inputValue(), 'Bản nháp chưa lưu ' + label, 'reflection restored');
   await page.reload();
@@ -128,6 +132,7 @@ async function focusLimitScenario(browser) {
   for (let i = 1; i <= 4; i++) await addTask(page, 'Focus limit ' + i);
   for (let i = 1; i <= 3; i++) {
     await page.locator('#other-tasks .task').first().getByRole('button', { name: 'Chọn hôm nay' }).click();
+    await page.locator('#today-tasks .task').nth(i-1).waitFor();
   }
   assert.equal(await page.locator('#today-tasks .task').count(), 3);
   await page.locator('#other-tasks .task').first().getByRole('button', { name: 'Chọn hôm nay' }).click();
@@ -152,19 +157,26 @@ async function failedWriteScenario(browser) {
     };
   });
   await page.locator('#other-tasks .task').first().getByRole('button', { name: 'Xong', exact: true }).click();
+  await page.locator('#notice').filter({hasText:/hoàn tác/}).waitFor();
   assert.equal(await page.locator('#other-tasks .task').count(), 1, 'failed Done write must roll back');
   assert.match(await page.locator('#other-tasks .task-meta').first().textContent(), /Cần làm/);
+  await page.evaluate(()=>document.querySelector('#notice').textContent='');
   await page.locator('#other-tasks .task').first().getByRole('button', { name: 'Xóa', exact: true }).click();
+  await page.locator('#notice').filter({hasText:/hoàn tác/}).waitFor();
   assert.equal(await page.locator('#other-tasks .task').count(), 1, 'failed delete must roll back');
   await tab(page, 'inbox');
   await page.locator('#title').fill('Unsaved new task');
+  await page.evaluate(()=>document.querySelector('#notice').textContent='');
   await page.locator('#task-form button[type="submit"]').click();
+  await page.locator('#notice').filter({hasText:/hoàn tác/}).waitFor();
   assert.equal(await page.locator('#title').inputValue(), 'Unsaved new task', 'failed add stays retryable');
   await tab(page, 'projects');
   assert.equal(await page.locator('#project-tasks .task').count(), 1, 'failed add must roll back');
   await tab(page, 'review');
   await page.locator('#reflection').fill('Draft should not appear saved');
+  await page.evaluate(()=>document.querySelector('#notice').textContent='');
   await page.locator('#save-reflection').click();
+  await page.locator('#notice').filter({hasText:/hoàn tác/}).waitFor();
   assert.equal(await page.locator('#reflection').inputValue(), 'Draft should not appear saved', 'failed reflection remains draft');
   assert.match(await page.locator('#notice').textContent(), /hoàn tác/);
   await page.reload();
@@ -187,6 +199,7 @@ async function workspaceScenario(browser,width) {
  await tab(page,'hub');assert.match(await page.locator('#desk-hub-grid').textContent(),/1 làm/);
  assert.match(await page.locator('#pane-hub').textContent(),/Chưa kết nối/);
  await tab(page,'focus');await page.locator('#desk-task-done').click();
+ await page.locator('#desk-hub-grid').filter({hasText:/1\/1 xong/}).waitFor({state:'attached'});
  await tab(page,'hub');assert.match(await page.locator('#desk-hub-grid').textContent(),/1\/1 xong/);
  await addTask(page,'Draft A '+width,'main');await addTask(page,'Draft B '+width,'main');await tab(page,'focus');const select=page.locator('#desk-task-select');await select.selectOption({label:'Draft A '+width});await page.locator('#desk-scratch').fill('Nháp A');await select.selectOption({label:'Draft B '+width});assert.equal(await page.locator('#desk-scratch').inputValue(),'');await page.locator('#desk-scratch').fill('Nháp B');await select.selectOption({label:'Draft A '+width});assert.equal(await page.locator('#desk-scratch').inputValue(),'Nháp A');await page.locator('#desk-settings').click();await page.locator('#desk-actor-choice').selectOption('witch');await page.locator('#desk-motion-choice').selectOption('off');await page.reload();
  assert.equal(await page.locator('#desk-companion').getAttribute('data-actor'),'witch');
