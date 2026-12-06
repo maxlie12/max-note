@@ -12,6 +12,7 @@ module.exports = async function checkWorkspaceNavigation(browser) {
     await page.locator('[data-tab="inbox"]').click();
     await page.locator('#title').fill('Workspace navigation test');
     await page.locator('#task-form button[type="submit"]').click();
+    await page.locator('#notice').filter({hasText:/Đã lưu task/}).waitFor();
     const readTasks = () => page.evaluate(() => JSON.parse(localStorage.getItem('max-note-mvp-v1')).tasks);
     const tasks = await readTasks();
     assert.ok(tasks.some(task => task.title === 'Workspace navigation test'));

@@ -29,6 +29,23 @@ async function staleWrite(browser,route,disableLocks=false) {
     assert.deepEqual(await titles(b),['A saved','B draft']);
   } finally {await context.close();}
 }
+async function staleEdit(browser) {
+  const context=await browser.newContext();
+  try {
+    const a=await context.newPage(),b=await context.newPage();
+    await a.goto(base); await fill(a,'Original title'); await submit(a); await notice(a,/Đã lưu task/);
+    await b.goto(base+'office.html');
+    const card=b.locator('#other-tasks .task').filter({hasText:'Original title'});
+    await card.getByRole('button',{name:'Sửa task'}).click();
+    const draft=card.locator('.edit-pane input').first();
+    await draft.fill('Draft title');
+    await fill(a,'Other workspace change'); await submit(a); await notice(a,/Đã lưu task/);
+    await card.getByRole('button',{name:'Lưu thay đổi'}).click();
+    await notice(b,/Dữ liệu đã thay đổi ở tab khác/);
+    assert.equal(await draft.inputValue(),'Draft title');
+    assert.deepEqual(await titles(a),['Original title','Other workspace change']);
+  } finally {await context.close();}
+}
 async function simultaneous(browser) {
   const context=await browser.newContext();
   try {
@@ -64,6 +81,7 @@ async function staleImport(browser) {
     await staleWrite(browser,'office.html');
     await staleWrite(browser,'clarity.html');
     await staleWrite(browser,'clarity.html',true);
+    await staleEdit(browser);
     await simultaneous(browser);
     await staleImport(browser);
     console.log('PASS two-tab storage: Cozy/Office/Clarity, Web Locks, fallback and stale import');
