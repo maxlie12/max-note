@@ -197,6 +197,6 @@ async function workspaceScenario(browser,width) {
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  try { await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await workspaceScenario(browser,320); await workspaceScenario(browser,390); await workspaceScenario(browser,1280); }
+  try { await require('./workspace-navigation.cjs')(browser); await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await workspaceScenario(browser,320); await workspaceScenario(browser,390); await workspaceScenario(browser,1280); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -2,6 +2,7 @@
   'use strict';
   const KEY = 'max-note-appearance-v1';
   const THEMES = Object.freeze({
+    forest: {label: 'Rừng Nấm', color: '#101831'},
     cozy: {label: 'Cozy 16-bit', color: '#372740'},
     moc: {label: 'Mộc xanh', color: '#142b28'},
     bien: {label: 'Biển xanh', color: '#162f51'},
