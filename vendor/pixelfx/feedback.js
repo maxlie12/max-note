@@ -1,7 +1,10 @@
 // PixelFX 0.3.1 — local, decorative feedback only.
 import {createFrame,clearFrame,createFx,composite} from "./src/core/index.js";
 import {effects} from "./effects.js";
+import {catalog, loadEffect} from "./catalog.js";
 let active;
+let request = 0;
+const rotation = new Map();
 const motion=window.matchMedia("(prefers-reduced-motion: reduce)");
 function allowed(){
  const root=document.querySelector(".learning-arcade"), toggle=document.getElementById("note-pixelfx-toggle");
@@ -9,10 +12,10 @@ function allowed(){
  (!root||(root.dataset.motion!=="off"&&root.dataset.studyMode!=="focus"&&root.querySelector(".pixel-fx-settings input")?.checked!==false));
 }
 function stop(){if(!active)return;cancelAnimationFrame(active.raf);active.canvas.remove();active=null;}
-function play({kind,x,y}={}){
- if(!allowed()||!Object.hasOwn(effects,kind)||!Number.isFinite(x)||!Number.isFinite(y))return false;
+function play({kind,x,y}={}, entry=Object.hasOwn(effects,kind)?effects[kind]:null){
+ if(!allowed()||!entry||!Number.isFinite(x)||!Number.isFinite(y))return false;
  stop();
- const {mod,options,duration=mod.meta.duration}=effects[kind];
+ const {mod,options,duration=mod.meta.duration}=entry;
  const canvas=document.createElement("canvas"),[w,h]=mod.meta.size;
  const scale=Math.min(1.5,300/w,(innerWidth-16)/w,(innerHeight-16)/h);
  if(scale<=0)return false;
@@ -35,8 +38,38 @@ function play({kind,x,y}={}){
  }
  state.raf=requestAnimationFrame(tick);return true;
 }
-document.addEventListener("max-pixelfx-play",event=>{try{if(play(event.detail))event.preventDefault();}catch{stop();}});
-document.addEventListener("max-pixelfx-stop",stop);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
-window.addEventListener("pagehide",stop);
-motion.addEventListener?.("change",()=>{if(motion.matches)stop();});
+const noteGroups = {save:"discovery", focus:"focus", taskDone:"reward", note:"calm", tomorrow:"travel"};
+function playCatalog(detail, group, fallback) {
+ const ticket = ++request;
+ if (!allowed()) return;
+ const choices = Object.hasOwn(catalog,group) ? catalog[group] : null;
+ const index = rotation.get(group) ?? 0;
+ const id = detail.id || choices?.[index % choices.length];
+ if (!id) return;
+ if (choices) rotation.set(group,index+1);
+ Promise.resolve().then(()=>loadEffect(id)).then(mod=>{
+  if (ticket === request) play({...detail,kind:id},{mod,options:{},duration:Math.min(mod.meta.duration,1.15)});
+ }).catch(()=>{
+  if (ticket === request && fallback) play(detail);
+ });
+}
+document.addEventListener("max-pixelfx-play",event=>{
+ const detail=event.detail;
+ if (!detail || !allowed()) return;
+ const group=Object.hasOwn(noteGroups,detail.kind)?noteGroups[detail.kind]:null;
+ if (group && detail.rotate) {
+  playCatalog(detail,group,true);event.preventDefault();return;
+ }
+ ++request;
+ try{if(play(detail))event.preventDefault();}catch{stop();}
+});
+document.addEventListener("max-pixelfx-catalog",event=>{
+ if(!event.detail || !allowed())return;
+ playCatalog(event.detail,event.detail.group,false);
+ event.preventDefault();
+});
+function cancel(){++request;stop();}
+document.addEventListener("max-pixelfx-stop",cancel);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)cancel();});
+window.addEventListener("pagehide",cancel);
+motion.addEventListener?.("change",()=>{if(motion.matches)cancel();});
