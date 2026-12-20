@@ -140,6 +140,7 @@
     const img=assets[key]=new Image();
     img.src=src;img.onload=()=>paint();
   }
+  let guest,lastGuest,until=0,nextVisit=8;
   let activePlace='',actor,pets,camX,camY,worldTransform,overview=false;
   let lastPaint=0;
   function makeEntity(p) {
@@ -153,12 +154,13 @@
     else entity.path=world.route(scene,entity,end);
   }
   function choosePlace(place,scene){
+    guest=null;
     activePlace=place;
     actor=makeEntity(scene.entry);
     pets={cat:makeEntity(scene.cat[0]),dog:makeEntity(scene.dog[0])};
     camX=camY=undefined;
   }
-  const poses={stroke:'Vuốt ve mèo',fetch:'Chơi bóng với chó',walk:'Đi dạo',idle:'Ngắm cảnh',water:'Tưới cây',read:'Đọc sách',build:'Chế tạo',tea:'Uống trà',work:'Làm việc',sleep:'Nghỉ ngơi',cheer:'Ăn mừng'};
+  const poses={nap:'Ngủ một lát',shelter:'Trú mưa',stroke:'Vuốt ve mèo',fetch:'Chơi bóng với chó',walk:'Đi dạo',idle:'Ngắm cảnh',water:'Tưới cây',read:'Đọc sách',build:'Chế tạo',tea:'Uống trà',work:'Làm việc',sleep:'Nghỉ ngơi',cheer:'Ăn mừng'};
   function sceneImage(place){
     const i=Object.keys(world.scenes).indexOf(place),img=assets[i===0?'garden':'rooms'];
     if(!img?.complete||!img.naturalWidth)return;
@@ -198,6 +200,25 @@
     }
     ctx.restore();
     if(place==='garden'){
+      if(weather==='clear'&&!night){
+        // A sparrow lands on the fence, pecks, then takes off again.
+        const phase=t%38;
+        if(phase<21){
+          const flight=phase<5?phase-5:Math.max(0,phase-16);
+          const peck=!flight&&Math.sin(t*4)>.76;
+          ctx.save();ctx.translate(429+flight*65,397-10*flight*flight);
+          ctx.scale(2.2,2.2);
+          stamp(['....xxxx..','...xbwxxxy','xxxbbaaxx.','.xbbwwx...','..xxxx....','...x.x....'],-5,peck?-4:-6);
+          if(flight)rect(-3,-5-Math.round(Math.sin(t*19)*3),4,3,colors.b);
+          ctx.restore();
+        }
+        for(let i=0;i<3;i++){
+          const x=568+i*37+21*Math.sin(t*1.2+i*3),y=416+18*Math.cos(t*.9+i)+5*Math.sin(t*4);
+          const wing=2+Math.round(1.7*Math.sin(t*12+i));
+          rect(x-wing,y,wing,4,i===1?colors.u:colors.y);
+          rect(x+1,y,wing,4,colors.w);rect(x,y+1,1,4,ink);
+        }
+      }
       // Water and leaves are attached to the pond and tree, respectively.
       for(let i=0;i<19;i++){
         const x=W*(.72+(i*.071)% .22),y=H*(.69+(i*.027)% .13);
@@ -245,12 +266,12 @@
     ctx.save();ctx.translate(entity.x,entity.y);
     const s=(place==='garden'?3.05:4.10)*(.88+entity.y/world.H*.15);
     ctx.scale(s,s);
-    if(mode==='sleep'){
+    if(mode==='sleep'||mode==='nap'){
       rect(-15,-3,31,5,'#482d3966');rect(-15,-4,31,5,'#b36e4b');rect(-13,-5,27,2,'#ffc896');
       stamp(['.xxx...........','xbbbxxxxxxxx...','xbffxgggggggxx.','xbffxgggggggggx','.xxxxxxxxxxxxxx'], -9,-9);
       stamp(['www','..w','.w.','www'],4,-15-Math.floor(t%2));
     }else{
-      person(0,0,entity.dir,mode==='work'&&place==='office'?'typing':mode,((place==='office'&&mode==='work')||(place==='library'&&mode==='read'))?'chair':mode==='stroke'||(place==='tea'&&mode==='tea')?'floor':false);
+      person(0,0,entity.dir,mode==='shelter'?'tea':mode==='work'&&place==='office'?'typing':mode,((place==='office'&&mode==='work')||(place==='library'&&mode==='read'))?'chair':mode==='stroke'||(place==='tea'&&mode==='tea')?'floor':false);
       if(mode==='build') for(let i=0;i<4;i++){
         const q=(t*3+i*.25)%1;
         rect(14+q*8,-7-q*8,1,1,'#ffe184');
@@ -278,11 +299,39 @@
     const manualMode=manual>0,work=stage.dataset.activity==='work';
     const rest=stage.dataset.activity==='rest'&&petTime<=0;
     const elapsed=300-(Number(stage.dataset.restEnd)-Date.now())/1000;
-    const plan=manualMode?{goal:'craft',mode:scene.action}:work?{goal:'work',mode:place==='garden'||place==='tea'?'work':scene.action}:rest?world.breakPlan(elapsed):world.routine(scene,hour,t);
+    const now=Date.now();
+    const power=world.energy(friends.data.history,now);
+    const free=!manualMode&&!work&&!rest&&petTime<=0;
+    const rain=place==='garden'&&root.dataset.weather==='rain';
+    if(!free||rain||hour<6||hour>=22||power<=45||!animate||t>=until)guest=null;
+    if(free&&animate&&!rain&&hour>=6&&hour<22&&power>45&&t>=nextVisit){
+      const distances={};
+      for(const [id,p] of Object.entries(pets))distances[id]=Math.hypot(actor.x-p.x,actor.y-p.y);
+      guest=world.invite(friends.data,distances,lastGuest);
+      if(guest){
+        lastGuest=guest;
+        until=t+17;
+        nextVisit=t+55;
+      }else nextVisit=t+3;
+    }
+    const plan=manualMode?{goal:'craft',mode:scene.action}
+      :work?{goal:'work',mode:place==='garden'||place==='tea'?'work':scene.action}
+      :rest?world.breakPlan(elapsed)
+      :world.freePlan(scene,hour,t,petTime>0?'clear':root.dataset.weather,power,guest);
+    const shelter=plan.mode==='shelter';
+    const mood=reward>0?'Vui vẻ':work?'Chăm chú':plan.mode==='sleep'?'Buồn ngủ':
+      shelter?'Nghe mưa':plan.friend?'Háo hức':power<=45?'Thấm mệt':rest?'Thư giãn':'Thảnh thơi';
+    const summary=mood+' · Năng lượng '+power+'/100';
+    const badge=document.getElementById('actor-mood');
+    if(badge.textContent!==summary){
+      badge.textContent=summary;
+      document.getElementById('energy').value=power;
+      stage.dataset.mood=mood;
+    }
     setGoal(actor,scene,plan.goal,scene[plan.goal],plan.mode,!animate);
     // A focus or manual action can reuse the same destination, but changes its posture.
     actor.mode=plan.mode;
-    const moving=animate&&world.move(actor,dt,manualMode||work?260:90);
+    const moving=animate&&world.move(actor,dt,manualMode||work||shelter?260:90);
     if(!moving && plan.mode!=='idle'&&plan.mode!=='sleep') actor.dir=place==='tea'||place==='office'?-1:1;
     const companion=!moving&&plan.friend;
     if(companion)actor.dir=companion==='cat'?-1:1;
@@ -290,24 +339,23 @@
     const labels={cat:'Mèo',dog:'Chó'};
     const states={};
     const ball={x:world.W*.52+42*Math.sin(t*1.6),y:world.H*scene.lane};
-    const now=Date.now();
     const choices={};
     for(const [species,p] of Object.entries(pets)){
       const invited=petTime>0&&(!recipient||recipient===species);
       const base=world.petRoutine(hour,t,species);
       const joining=companion===species;
-      const choice=joining?(species==='cat'?'pet':'play'):invited?visit:friends.decide(friends.data[species],species,place,hour,t,work,now,base);
+      const choice=shelter?'dry':joining?(species==='cat'?'pet':'play'):invited?visit:friends.decide(friends.data[species],species,place,hour,t,work,now,base);
       choices[species]=choice;
       const points=scene[species],side=species==='cat'?-1:1;
       const goal=choice==='sleep'?0:choice==='feed'?1:choice==='walk'?Math.floor((t+(species==='dog'?7:0))/7)%points.length:2;
       const close=choice==='near'||choice==='pet';
-      const dest=joining?[(actor.x+(species==='cat'?-43:117))/world.W,(actor.y+7)/world.H]:close?[Math.max(.20,Math.min(.82,actor.x/world.W+side*.072)),Math.min(.91,actor.y/world.H+.05)]
+      const dest=shelter?[scene.porch[0]+side*.054,scene.porch[1]+.008]:joining?[(actor.x+(species==='cat'?-43:117))/world.W,(actor.y+7)/world.H]:close?[Math.max(.20,Math.min(.82,actor.x/world.W+side*.072)),Math.min(.91,actor.y/world.H+.05)]
         :choice==='play'?[ball.x/world.W+side*.045,ball.y/world.H]:points[goal];
       const target=joining?'break-'+species:choice+':'+goal+(choice==='play'?':'+Math.floor(t/4):close?':'+actor.target:'');
       setGoal(p,scene,target,dest,choice,!animate);
       if(!joining&&close&&!moving&&!p.path.length&&Math.abs(p.x-world.W*dest[0])>22)
         p.path=world.route(scene,p,world.point(dest));
-      const walking=animate&&world.move(p,dt,invited||joining?235:species==='dog'?123:90);
+      const walking=animate&&world.move(p,dt,invited||joining||shelter?235:species==='dog'?123:90);
       if(joining&&walking&&pose!== 'cheer')pose='idle';
       if(joining&&species==='dog'&&!walking){
         const q=(1-Math.cos(t*3))/2;
@@ -315,7 +363,7 @@
         ball.y=actor.y-16-16*q*(1-q);
       }
       states[species]=walking?'walk':choice;
-      if(!walking&&(choice==='feed'||close||choice==='play'))p.dir=side;
+      if(!walking&&(shelter||choice==='feed'||close||choice==='play'))p.dir=side;
       if(invited&&!walking&&!credited.has(species)){
         credited.add(species);
         friends.save(species,visit);
@@ -327,7 +375,7 @@
     stage.dataset.pet=petTime>0?(recipient?states[recipient]:Object.values(states).every(state=>state===visit)?visit:'walk'):states.cat;
     stage.dataset.actorX=actor.x.toFixed(1);stage.dataset.actorY=actor.y.toFixed(1);
     const status=document.getElementById('life-status');
-    const petLabels={pet:'được vuốt ve',near:'ở bên bạn',sleep:'ngủ',play:'chơi',feed:'ăn',walk:'đi dạo'};
+    const petLabels={dry:'trú mưa',pet:'được vuốt ve',near:'ở bên bạn',sleep:'ngủ',play:'chơi',feed:'ăn',walk:'đi dạo'};
     const label=scene.name+' · '+poses[pose]+' · '+labels.cat+' '+petLabels[states.cat]+' · '+labels.dog+' '+petLabels[states.dog];
     if(status.textContent!==label)status.textContent=label;
 
@@ -382,6 +430,9 @@
     }
     const sorted=[{entity:actor,draw:()=>drawActor(actor,pose,place)},...Object.entries(pets).map(([species,p])=>({entity:p,draw:()=>drawAnimal(p,species,states[species],ball)}))].sort((a,b)=>a.entity.y-b.entity.y);
     for(const item of sorted)item.draw();
+    if(guest&&companion&&pose===plan.mode&&t>until-14&&t<until-11){
+      ctx.save();ctx.translate(actor.x,actor.y-81);ctx.scale(2,2);heart(0,0);ctx.restore();
+    }
     if(reward>0){
       ctx.save();ctx.translate(actor.x,actor.y-64-(2-reward)*7);ctx.scale(2,2);heart(0,0);ctx.restore();
     }

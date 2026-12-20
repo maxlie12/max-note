@@ -13,6 +13,18 @@ const World = require('../world-model');
     assert.ok(await page.locator('.scene-art canvas').evaluate(c=>c.width>0));
     await page.click('a[href="garden.html"]');
     const pose = value => page.waitForFunction(v=>document.getElementById('garden-life').dataset.pose===v,value);
+    await page.click('#travel');
+    await page.selectOption('#sun','day');
+    await page.selectOption('#weather','rain');
+    await page.locator('#destinations button').first().click();
+    await page.waitForSelector('#garden-life[data-pose="shelter"][data-cat="dry"][data-dog="dry"]',{timeout:8000});
+    if(process.env.SNAP)await page.screenshot({path:'/tmp/rain.png'});
+    await page.click('#start');
+    await pose('work');
+    await page.click('#reset');
+    await page.click('#travel');
+    await page.selectOption('#weather','clear');
+    await page.locator('#destinations button').first().click();
     for(const [i,place,action] of [[1,'library','read'],[2,'atlas','build'],[3,'tea','tea'],[4,'office','work'],[0,'garden','water']]){
       await page.click('#travel');
       await page.selectOption('#sun',i===2?'night':'day');
