@@ -8,12 +8,24 @@ const assert = require('node:assert/strict');
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto('http://127.0.0.1:4173/');
+    await page.waitForSelector('.scene-art canvas');
+    assert.ok(await page.locator('.scene-art canvas').evaluate(c=>c.width>0));
     await page.click('a[href="garden.html"]');
+    const pose = value => page.waitForFunction(v=>document.getElementById('garden-life').dataset.pose===v,value);
+    await page.click('#water');
+    await pose('water');
+    await page.click('#start');
+    await pose('work');
+    await page.click('#reset');
+    await page.click('#life-toggle');
+    assert.equal(await page.isDisabled('#water'),true);
+    await page.click('#life-toggle');
     for(const title of ['Lên kế hoạch tuần','Học tiếng Nhật','Đi bộ buổi chiều']) {
       await page.fill('#title',title);
       await page.press('#title','Enter');
     }
     await page.click('#list input');
+    await pose('cheer');
     await page.fill('#note','Một ngày ở miền núi.');
     await page.click('#save');
     await page.reload();

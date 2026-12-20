@@ -11,7 +11,7 @@
 <body>
 <div id="petals" aria-hidden="true"></div>
 <main>
-<header><a href="./">‹ Max Note</a><time id="clock"></time></header>
+<header><a href="./">‹ Max Note</a><button id="water">Tưới cây</button><button id="life-toggle" aria-label="Dừng chuyển động">❚❚</button><time id="clock"></time></header>
 <section class="paper tasks">
 <h2>Việc hôm nay <span id="count"></span></h2>
 <div id="list"></div>
@@ -22,7 +22,7 @@
 <textarea id="note" maxlength="2000" aria-label="Ghi chú hôm nay" placeholder="Viết vài dòng…"></textarea>
 <footer><button id="back" class="close" aria-label="Đóng">×</button><small id="saved" role="status"></small><button id="save">Lưu</button></footer>
 </section>
-<div id="error" role="alert"></div>
+<div id="garden-life" aria-hidden="true"></div><div id="error" role="alert"></div>
 <section class="paper timer">
 <div class="tabs"><button aria-pressed="true" id="focus">Tập trung</button><button aria-pressed="false" id="rest">Nghỉ</button></div>
 <output aria-live="off" id="digits">25:00</output>
@@ -38,5 +38,5 @@
 <button id="mute">Tắt tất cả</button>
 <p role="status" id="soundError"></p>
 </dialog>
-</body>
+<script src="living.js"></script></body>
 </html>

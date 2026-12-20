@@ -10,6 +10,7 @@ function read() {
 }
 function paint(data) {
   const done = N.doneTodayTasks(data.tasks);
+  document.getElementById('garden-life').dataset.done = done.length;
   const tasks = N.sortTasks(data.tasks.filter(t => t.status !== 'done').concat(done));
   $('count').textContent = done.length + '/' + tasks.length;
   $('list').replaceChildren();
@@ -24,6 +25,7 @@ function paint(data) {
         if (!task || task.updatedAt !== t.updatedAt) throw Error('Việc đã thay đổi. Hãy tải lại trang.');
         N.changeStatus(task, box.checked ? 'done' : 'todo');
       })) box.checked = !box.checked;
+      else if (box.checked) document.dispatchEvent(new Event("garden-done"));
     };
     label.append(box, (t.focus ? '★ ' : '') + t.title);
     $('list').append(label);
@@ -85,6 +87,11 @@ for (let i=0; i<18; i++) {
   $('petals').append(p);
 }
 
+function syncActivity() {
+  const activity = end && minutes === 25 ? "work" : "garden";
+  const scene = $("garden-life");
+  if (scene.dataset.activity !== activity) scene.dataset.activity = activity;
+}
 let minutes = 25, remaining = minutes*60, end = 0, today = N.today();
 const clock = new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
 function tick() {
@@ -98,6 +105,7 @@ function tick() {
       document.title = 'Hết giờ · Max Note';
     }
   }
+  syncActivity();
   $('digits').textContent = [Math.floor(remaining/60),remaining%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 function reset(m) {
@@ -118,6 +126,7 @@ $('start').onclick = () => {
   if (!remaining) reset(minutes === 25 ? 5 : 25);
   end = end ? 0 : Date.now()+remaining*1000;
   $('start').textContent = end ? 'Tạm dừng' : 'Tiếp tục';
+  syncActivity();
 };
 tick();
 setInterval(tick, 500);
