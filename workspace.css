@@ -50,3 +50,9 @@ body{isolation:isolate}.season-world{position:fixed;inset:0;z-index:-1;overflow:
   .scene-copy p{margin:3px 0 7px}
   .scene-copy .scene-kicker{font-size:10px}
 }
+.scene-art:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 11% 28% at 92% 21%,#ffea9ea8,transparent),radial-gradient(ellipse 14% 35% at 33% 20%,#ffbd676e,transparent);mix-blend-mode:screen}
+[data-season-light=morning] .scene-art{filter:brightness(1.08) saturate(.94)}
+[data-season-light=evening] .scene-art{filter:sepia(.2) saturate(1.25)}
+@media(prefers-reduced-motion:no-preference){
+[data-desk-motion=full]:not([data-desk-paused]) body:not([data-view=focus]) .scene-art:after{animation:desk-glow 4.5s ease-in-out infinite alternate}
+}

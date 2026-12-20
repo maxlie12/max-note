@@ -12,6 +12,26 @@ const assert = require('node:assert/strict');
     assert.ok(await page.locator('.scene-art canvas').evaluate(c=>c.width>0));
     await page.click('a[href="garden.html"]');
     const pose = value => page.waitForFunction(v=>document.getElementById('garden-life').dataset.pose===v,value);
+    for(const [i,place,action] of [[1,'library','read'],[2,'atlas','build'],[3,'tea','tea'],[4,'office','work'],[0,'garden','water']]){
+      await page.click('#travel');
+      await page.selectOption('#sun',i===2?'night':'day');
+      await page.selectOption('#weather',i===3?'rain':'clear');
+      await page.locator('#destinations button').nth(i).click();
+      assert.equal(await page.getAttribute('html','data-place'),place);
+      await page.click('#water');
+      await pose(action);
+      if(process.env.SNAP) await page.screenshot({path:'/tmp/location'+i+'.png'});
+    }
+    for(const mode of ['feed','play']){
+      await page.click('#travel');
+      await page.click('#'+mode);
+      await page.waitForFunction(m=>document.querySelector('#garden-life').dataset.pet===m,mode);
+    }
+    await page.click('#music');
+    await page.click('#ambient');
+    await page.waitForFunction(()=>channels[2].gain?.gain.value>0);
+    await page.click('#mute');
+    await page.click('#mix .close');
     await page.click('#water');
     await pose('water');
     await page.click('#start');

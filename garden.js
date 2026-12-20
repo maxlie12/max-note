@@ -10,6 +10,9 @@ function read() {
 }
 function paint(data) {
   const done = N.doneTodayTasks(data.tasks);
+  const totalDone = data.tasks.filter(t=>t.status==="done").length;
+  $("garden-life").dataset.harvest = totalDone;
+  $("growth").textContent = totalDone+" việc đã xong · "+Math.min(6,Math.floor(totalDone/3))+"/6 cụm hoa. Mỗi 3 việc đã xong trong danh sách thêm một cụm hoa ngoài vườn.";
   document.getElementById('garden-life').dataset.done = done.length;
   const tasks = N.sortTasks(data.tasks.filter(t => t.status !== 'done').concat(done));
   $('count').textContent = done.length + '/' + tasks.length;
@@ -202,3 +205,44 @@ $('mute').onclick = () => {
   }
 };
 window.onpagehide = () => audio?.suspend();
+
+// Opt-in ambience. Manual mixer controls always take priority.
+let automatic = false;
+function followScene() {
+  if (!automatic) return;
+  const {place,weather,sun} = document.documentElement.dataset;
+  const levels = {
+    garden:[24,0,32,28,0,0], library:[8,0,0,0,0,24],
+    atlas:[12,0,0,0,18,12], tea:[14,0,28,10,18,0], office:[0,0,0,0,0,18]
+  }[place] || [];
+  if (weather==='rain') levels[1]=38;
+  if (weather==='snow') levels[0]=38;
+  if (sun==='night'||weather!=='clear') levels[3]=0;
+  channels.forEach((c,i)=>{
+    c.input.value=levels[i]||0;
+    if(c.gain || levels[i]) c.input.oninput();
+  });
+}
+function stopAuto() {
+  automatic=false;
+  $('ambient').setAttribute('aria-pressed','false');
+}
+$('ambient').onclick=()=>{
+  if(automatic) return $('mute').click();
+  automatic=true;
+  $('ambient').setAttribute('aria-pressed','true');
+  followScene();
+};
+$('mute').addEventListener('click',stopAuto);
+$('channels').addEventListener('input',stopAuto);
+document.addEventListener('valley-change',followScene);
+document.addEventListener('valley-action',e=>{
+  if(!automatic || !audio || audio.state!=='running') return;
+  const osc=audio.createOscillator(), env=audio.createGain(), now=audio.currentTime;
+  osc.frequency.value=e.detail==='page'?180:720;
+  osc.frequency.exponentialRampToValueAtTime(e.detail==='page'?70:1150,now+.12);
+  env.gain.value=.025;
+  env.gain.exponentialRampToValueAtTime(.0001,now+.25);
+  osc.connect(env).connect(audio.destination);
+  osc.start(); osc.stop(now+.26);
+});
