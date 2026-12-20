@@ -120,7 +120,7 @@ body:before{display:none}
 #destinations button:first-child i{background:url(garden.webp) center 54%/cover}
 .choices{display:flex;gap:12px;margin-top:12px}
 .choices label{flex:1;font-size:14px;font-weight:bold}
-.choices select{display:block;width:100%;padding:7px 3px;font:inherit;color:inherit;background:#fff7da;border:2px solid #926137;border-radius:6px}
+.choices select,#session-task{display:block;width:100%;padding:7px 3px;font:inherit;color:inherit;background:#fff7da;border:2px solid #926137;border-radius:6px}
 #growth{font-size:14px;margin:10px 0}
 #places footer button{flex:1;font-size:14px;padding:7px 3px}
 #travel{white-space:nowrap}
@@ -176,3 +176,4 @@ main>header,main>.paper,main>nav{position:relative;z-index:2}
 @media(max-width:800px) and (min-height:541px){#open-journal{left:8px;right:auto;bottom:8px;font-size:12px;min-height:36px;padding:4px 8px}}
 @media(min-width:801px) and (min-height:541px){[data-place=office] #open-journal,[data-place=tea] #open-journal{left:28px;right:auto}}
 @media(max-height:540px){#open-journal{left:10px;right:auto;bottom:10px;font-size:12px}}
+#session-task{margin-top:7px;min-width:0;text-overflow:ellipsis;font-size:14px}

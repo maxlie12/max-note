@@ -46,3 +46,13 @@ test('care has different rewards, one-minute cooldown and bounded history',()=>{
   Friends.record(m,null,'grow','garden',now,'day');
   assert.equal(m.days.length,1);
 });
+test('breaks use scene stations and include both companions',()=>{
+  for(const scene of Object.values(W.scenes)){
+    for(const [second,mode,friend] of [[0,'tea'],[15,'stroke','cat'],[40,'fetch','dog'],[70,'idle']]){
+      const p=W.breakPlan(second);
+      assert.equal(p.mode,mode);
+      assert.equal(p.friend,friend);
+      assert.ok(scene[p.goal]);
+    }
+  }
+});
