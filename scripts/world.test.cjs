@@ -56,3 +56,17 @@ test('breaks use scene stations and include both companions',()=>{
     }
   }
 });
+test('fatigue recovers and rain only changes outdoor daytime plans',()=>{
+  const events=[{action:'focus',now:0},{action:'focus',now:1800000}];
+  const tired=W.energy(events,1800000);
+  assert.ok(tired<=45);
+  assert.equal(W.energy(events,7200000),100);
+  assert.equal(W.freePlan(W.scenes.library,13,0,'rain',tired,'cat').mode,'nap');
+  assert.equal(W.freePlan(W.scenes.garden,23,0,'rain',100,'dog').mode,'sleep');
+  assert.equal(W.freePlan(W.scenes.garden,13,0,'rain',100,'dog').mode,'shelter');
+  const m=Friends.fresh();
+  m.cat.bond=m.dog.bond=2;
+  assert.equal(W.invite(m,{cat:42,dog:102},'cat'),'dog');
+  assert.equal(W.invite(m,{cat:240,dog:202}),undefined);
+  assert.equal(W.freePlan(W.scenes.office,13,0,'clear',100,'cat').mode,'stroke');
+});

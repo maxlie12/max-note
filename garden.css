@@ -177,3 +177,6 @@ main>header,main>.paper,main>nav{position:relative;z-index:2}
 @media(min-width:801px) and (min-height:541px){[data-place=office] #open-journal,[data-place=tea] #open-journal{left:28px;right:auto}}
 @media(max-height:540px){#open-journal{left:10px;right:auto;bottom:10px;font-size:12px}}
 #session-task{margin-top:7px;min-width:0;text-overflow:ellipsis;font-size:14px}
+.rhythm{margin:12px 0;padding:10px 12px;border:2px solid #99aa70;border-radius:8px;background:#eef0c9;color:#405431}
+.rhythm meter{display:block;width:100%;height:17px;margin:2px 0 4px}
+.rhythm small{display:block;line-height:1.35}

@@ -3,7 +3,7 @@
   const W=1000,H=562;
   const scenes={
     garden:{name:'Vườn nhà',label:'Tưới cây',action:'water',lane:.79,entry:[.51,.94],
-      craft:[.565,.84],work:[.473,.73],rest:[.49,.65],meal:[.49,.65],look:[.43,.77],
+      porch:[.594,.59],craft:[.565,.84],work:[.473,.73],rest:[.49,.65],meal:[.49,.65],look:[.43,.77],
       cat:[[.46,.67],[.41,.76],[.52,.80]],dog:[[.53,.89],[.44,.81],[.55,.76]],
       windows:[[0,0,1,.63]],lights:[[.49,.46],[.60,.46],[.72,.46]]},
     library:{name:'Thư viện',label:'Đọc sách',action:'read',lane:.86,entry:[.44,.89],
@@ -34,6 +34,29 @@
     if(phase===3)return {goal:'rest',mode:'idle'};
     return {goal:'craft',mode:scene.action};
   }
+  // Estimate energy from the existing journal. Each completed session fades over 90 min.
+  function energy(history,now){
+    let value=100;
+    for(const event of history){
+      const age=now-event?.now;
+      if(event?.action==='focus'&&age>=0&&age<5400000)value-=38*(1-age/5400000);
+    }
+    return Math.max(0,Math.round(value));
+  }
+  function freePlan(scene,hour,seconds,weather,power,friend){
+    const base=routine(scene,hour,seconds);
+    if(base.mode==='sleep')return base;
+    if(scene===scenes.garden&&weather==='rain')return {goal:'porch',mode:'shelter'};
+    if(power<=45)return {goal:'rest',mode:'nap'};
+    if(friend==='cat')return {goal:'look',mode:'stroke',friend};
+    if(friend==='dog')return {goal:'look',mode:'fetch',friend};
+    return base;
+  }
+  function invite(bonds,distances,last){
+    // Prefer a nearby friend. Alternate when both are close enough.
+    const order=last==='cat'?['dog','cat']:['cat','dog'];
+    return order.find(id=>bonds[id].bond>=2&&distances[id]<180);
+  }
   function breakPlan(seconds){
     if(seconds<15)return {goal:'meal',mode:'tea'};
     if(seconds<40)return {goal:'look',mode:'stroke',friend:'cat'};
@@ -61,6 +84,6 @@
     }
     return moving&&entity.path.length>0;
   }
-  const api={W,H,scenes,point,hourAt,breakPlan,routine,petRoutine,route,move};
+  const api={W,H,scenes,point,hourAt,energy,invite,freePlan,breakPlan,routine,petRoutine,route,move};
   if(typeof module!=='undefined')module.exports=api;else root.MaxNoteWorld=api;
 })(typeof window!=='undefined'?window:globalThis);
