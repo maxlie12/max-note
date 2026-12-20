@@ -107,7 +107,9 @@
       stamp(profile.slice(0,seated?15:profile.length),-9,-18,false);
     } else stamp(body,-9,-21,Math.floor(t*6)%24===0);
     const beat=Math.floor(t*4)%2;
-    if(mode==='read'){
+    if(mode==='stroke'||mode==='fetch'){
+      stamp(['xxsssxx....','.xssssxx...','..xxxxffxxx','......xfffx','.......xxx.'],2,-8+beat*2);
+    }else if(mode==='read'){
       stamp(['xx...x...xx','xwwxxwxxwwx','xwwwxwxwwwx','xwwwxwxwwwx','.xxxxyxxxx.'],-5,-9);
       rect(-3+beat*4,-10,3,2,colors.w);
     } else if(mode==='tea'){
@@ -156,7 +158,7 @@
     pets={cat:makeEntity(scene.cat[0]),dog:makeEntity(scene.dog[0])};
     camX=camY=undefined;
   }
-  const poses={walk:'Đi dạo',idle:'Ngắm cảnh',water:'Tưới cây',read:'Đọc sách',build:'Chế tạo',tea:'Uống trà',work:'Làm việc',sleep:'Nghỉ ngơi',cheer:'Ăn mừng'};
+  const poses={stroke:'Vuốt ve mèo',fetch:'Chơi bóng với chó',walk:'Đi dạo',idle:'Ngắm cảnh',water:'Tưới cây',read:'Đọc sách',build:'Chế tạo',tea:'Uống trà',work:'Làm việc',sleep:'Nghỉ ngơi',cheer:'Ăn mừng'};
   function sceneImage(place){
     const i=Object.keys(world.scenes).indexOf(place),img=assets[i===0?'garden':'rooms'];
     if(!img?.complete||!img.naturalWidth)return;
@@ -248,7 +250,7 @@
       stamp(['.xxx...........','xbbbxxxxxxxx...','xbffxgggggggxx.','xbffxgggggggggx','.xxxxxxxxxxxxxx'], -9,-9);
       stamp(['www','..w','.w.','www'],4,-15-Math.floor(t%2));
     }else{
-      person(0,0,entity.dir,mode==='work'&&place==='office'?'typing':mode,((place==='office'&&mode==='work')||(place==='library'&&mode==='read'))?'chair':place==='tea'&&mode==='tea'?'floor':false);
+      person(0,0,entity.dir,mode==='work'&&place==='office'?'typing':mode,((place==='office'&&mode==='work')||(place==='library'&&mode==='read'))?'chair':mode==='stroke'||(place==='tea'&&mode==='tea')?'floor':false);
       if(mode==='build') for(let i=0;i<4;i++){
         const q=(t*3+i*.25)%1;
         rect(14+q*8,-7-q*8,1,1,'#ffe184');
@@ -274,13 +276,17 @@
     if(activePlace!==place)choosePlace(place,scene);
     const hour=document.getElementById('sun').value==='auto'?world.hourAt():({morning:7,day:13,evening:18,night:23}[root.dataset.sun]??world.hourAt());
     const manualMode=manual>0,work=stage.dataset.activity==='work';
-    const plan=manualMode?{goal:'craft',mode:scene.action}:work?{goal:'work',mode:place==='garden'||place==='tea'?'work':scene.action}:world.routine(scene,hour,t);
+    const rest=stage.dataset.activity==='rest'&&petTime<=0;
+    const elapsed=300-(Number(stage.dataset.restEnd)-Date.now())/1000;
+    const plan=manualMode?{goal:'craft',mode:scene.action}:work?{goal:'work',mode:place==='garden'||place==='tea'?'work':scene.action}:rest?world.breakPlan(elapsed):world.routine(scene,hour,t);
     setGoal(actor,scene,plan.goal,scene[plan.goal],plan.mode,!animate);
     // A focus or manual action can reuse the same destination, but changes its posture.
     actor.mode=plan.mode;
     const moving=animate&&world.move(actor,dt,manualMode||work?260:90);
     if(!moving && plan.mode!=='idle'&&plan.mode!=='sleep') actor.dir=place==='tea'||place==='office'?-1:1;
-    const pose=reward>0?'cheer':moving?'walk':actor.mode;
+    const companion=!moving&&plan.friend;
+    if(companion)actor.dir=companion==='cat'?-1:1;
+    let pose=reward>0?'cheer':moving?'walk':actor.mode;
     const labels={cat:'Mèo',dog:'Chó'};
     const states={};
     const ball={x:world.W*.52+42*Math.sin(t*1.6),y:world.H*scene.lane};
@@ -289,18 +295,25 @@
     for(const [species,p] of Object.entries(pets)){
       const invited=petTime>0&&(!recipient||recipient===species);
       const base=world.petRoutine(hour,t,species);
-      const choice=invited?visit:friends.decide(friends.data[species],species,place,hour,t,work,now,base);
+      const joining=companion===species;
+      const choice=joining?(species==='cat'?'pet':'play'):invited?visit:friends.decide(friends.data[species],species,place,hour,t,work,now,base);
       choices[species]=choice;
       const points=scene[species],side=species==='cat'?-1:1;
       const goal=choice==='sleep'?0:choice==='feed'?1:choice==='walk'?Math.floor((t+(species==='dog'?7:0))/7)%points.length:2;
       const close=choice==='near'||choice==='pet';
-      const dest=close?[Math.max(.20,Math.min(.82,actor.x/world.W+side*.072)),Math.min(.91,actor.y/world.H+.05)]
+      const dest=joining?[(actor.x+(species==='cat'?-43:117))/world.W,(actor.y+7)/world.H]:close?[Math.max(.20,Math.min(.82,actor.x/world.W+side*.072)),Math.min(.91,actor.y/world.H+.05)]
         :choice==='play'?[ball.x/world.W+side*.045,ball.y/world.H]:points[goal];
-      const target=choice+':'+goal+(choice==='play'?':'+Math.floor(t/4):close?':'+actor.target:'');
+      const target=joining?'break-'+species:choice+':'+goal+(choice==='play'?':'+Math.floor(t/4):close?':'+actor.target:'');
       setGoal(p,scene,target,dest,choice,!animate);
-      if(close&&!moving&&!p.path.length&&Math.abs(p.x-world.W*dest[0])>22)
+      if(!joining&&close&&!moving&&!p.path.length&&Math.abs(p.x-world.W*dest[0])>22)
         p.path=world.route(scene,p,world.point(dest));
-      const walking=animate&&world.move(p,dt,invited?235:species==='dog'?123:90);
+      const walking=animate&&world.move(p,dt,invited||joining?235:species==='dog'?123:90);
+      if(joining&&walking&&pose!== 'cheer')pose='idle';
+      if(joining&&species==='dog'&&!walking){
+        const q=(1-Math.cos(t*3))/2;
+        ball.x=actor.x+32+(p.x-actor.x-48)*q;
+        ball.y=actor.y-16-16*q*(1-q);
+      }
       states[species]=walking?'walk':choice;
       if(!walking&&(choice==='feed'||close||choice==='play'))p.dir=side;
       if(invited&&!walking&&!credited.has(species)){
@@ -363,7 +376,7 @@
     }
     // Floor mats and bowls are world objects; actors render in y order.
     for(const [species,p] of Object.entries(pets))if(states[species]==='sleep')mat(p,species);
-    if(Object.values(choices).includes('play')){
+    if(Object.values(choices).includes('play')&&(companion!=='dog'||states.dog==='play')){
       ctx.save();ctx.translate(ball.x,ball.y-16*Math.abs(Math.sin(t*3)));ctx.scale(2.2,2.2);
       stamp(['.xx.','xwrx','xrrx','.xx.'],-2,-2);ctx.restore();
     }

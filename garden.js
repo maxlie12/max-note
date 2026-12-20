@@ -8,6 +8,11 @@ function read() {
   N.rollFocusDay(data);
   return data;
 }
+const taskKey='max-note-garden-task-v1',picker=$('session-task');
+picker.onchange=()=>{
+  try{localStorage.setItem(taskKey,picker.value)}
+  catch{$('error').textContent='Không thể lưu lựa chọn trên thiết bị.'}
+};
 function paint(data) {
   const done = N.doneTodayTasks(data.tasks);
   const totalDone = data.tasks.filter(t=>t.status==="done").length;
@@ -15,6 +20,10 @@ function paint(data) {
   $("growth").textContent = totalDone+" việc đã xong · "+Math.min(6,Math.floor(totalDone/3))+"/6 cụm hoa. Mỗi 3 việc đã xong trong danh sách thêm một cụm hoa ngoài vườn.";
   document.getElementById('garden-life').dataset.done = done.length;
   const tasks = N.sortTasks(data.tasks.filter(t => t.status !== 'done').concat(done));
+  const selected=localStorage.getItem(taskKey);
+  picker.replaceChildren(new Option('Chọn việc',''),...tasks.filter(t=>t.status!=='done').map(t=>new Option(t.title,t.id)));
+  if(selected && tasks.some(t=>t.id===selected && t.status!=='done'))picker.value=selected;
+  else if(selected)localStorage.removeItem(taskKey);
   $('count').textContent = done.length + '/' + tasks.length;
   $('list').replaceChildren();
   for (const t of tasks) {
@@ -83,50 +92,96 @@ for (const dialog of document.querySelectorAll('dialog')) {
   dialog.onclick = e => { if (e.target.closest('.close')) dialog.close(); };
 }
 $('music').onclick = () => $('mix').showModal();
-function syncActivity() {
-  const activity = end && minutes === 25 ? "work" : "garden";
-  const scene = $("garden-life");
-  if (scene.dataset.activity !== activity) scene.dataset.activity = activity;
+const sessionKey='max-note-garden-session-v1';
+const initial=()=>({minutes:25,remaining:1500,end:0,restUntil:0});
+let session=initial(),today=N.today(),finishing=false,volatile=false;
+function restore(){
+  if(volatile)return;
+  try {
+    const s=JSON.parse(localStorage.getItem(sessionKey));
+    if(s===null) session=initial();
+    else if([5,25].includes(s.minutes)&&Number.isInteger(s.remaining)&&s.remaining>=0&&s.remaining<=s.minutes*60
+      &&Number.isSafeInteger(s.end)&&s.end>=0&&s.end<=Date.now()+s.minutes*60000
+      &&Number.isSafeInteger(s.restUntil)&&s.restUntil>=0&&s.restUntil<=Date.now()+300000) session=s;
+    else session=initial();
+  }catch(e){ if(e instanceof SyntaxError)session=initial(); }
 }
-let minutes = 25, remaining = minutes*60, end = 0, today = N.today();
-const clock = new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
-function tick() {
-  $('clock').textContent = clock.format(new Date());
-  if (today !== N.today()) { today = N.today(); update(); }
-  if (end) {
-    remaining = Math.max(0,Math.ceil((end-Date.now())/1000));
-    if (!remaining) {
-      if (minutes===25) document.dispatchEvent(new Event('focus-complete'));
-      end = 0;
-      $('start').textContent = minutes === 25 ? 'Nghỉ 5 phút' : 'Tập trung lại';
-      document.title = 'Hết giờ · Max Note';
+function persist(){
+  try{localStorage.setItem(sessionKey,JSON.stringify(session))}
+  catch{volatile=true;$('error').textContent='Không thể lưu phiên trên thiết bị.'}
+}
+function finish(){
+  const deadline=session.end;
+  finishing=true;
+  const settle=()=>{
+    finishing=false;
+    restore();
+    if(session.end===deadline){
+      session.end=session.remaining=0;
+      session.restUntil=session.minutes===25?deadline+300000:0;
+      persist();
+      if(session.minutes===25) document.dispatchEvent(new Event('focus-complete'));
     }
+    tick();
+  };
+  if(navigator.locks)navigator.locks.request(sessionKey,settle).catch(()=>{finishing=false});
+  else settle();
+}
+const clock = new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+function tick(){
+  $('clock').textContent=clock.format(new Date());
+  if(today!==N.today()){today=N.today();update()}
+  const {end,minutes,restUntil}=session,now=Date.now();
+  if(end && end<=now){
+    if(!finishing)finish();
+    return;
   }
-  syncActivity();
-  $('digits').textContent = [Math.floor(remaining/60),remaining%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const left=end?Math.ceil((end-now)/1000):session.remaining;
+  const restEnd=end&&minutes===5?end:restUntil;
+  const scene=$('garden-life');
+  const activity=end&&minutes===25?'work':restEnd>now?'rest':'garden';
+  scene.dataset.restEnd=restEnd;
+  if(scene.dataset.activity!==activity)scene.dataset.activity=activity;
+  $('digits').textContent=[Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':');
+  $('focus').setAttribute('aria-pressed',minutes===25);
+  $('rest').setAttribute('aria-pressed',minutes===5);
+  const label=end?'Tạm dừng':!left?(minutes===25?'Nghỉ 5 phút':'Tập trung lại'):session.paused?'Tiếp tục':'Bắt đầu';
+  if($('start').textContent!==label)$('start').textContent=label;
+  document.title=left?'Vườn tập trung · Max Note':'Hết giờ · Max Note';
 }
-function reset(m) {
-  minutes = m;
-  end = 0;
-  remaining = m*60;
-  $('focus').setAttribute('aria-pressed',m === 25);
-  $('rest').setAttribute('aria-pressed',m === 5);
-  $('start').textContent = 'Bắt đầu';
-  document.title = 'Vườn tập trung · Max Note';
+function reset(minutes){
+  session={...initial(),minutes,remaining:minutes*60};
+  persist();
   tick();
 }
-$('focus').onclick = () => reset(25);
-$('rest').onclick = () => reset(5);
-$('reset').onclick = () => reset(minutes);
-$('start').onclick = () => {
+$('focus').onclick=()=>reset(25);
+$('rest').onclick=()=>reset(5);
+$('reset').onclick=()=>reset(session.minutes);
+$('start').onclick=()=>{
+  restore();
+  const now=Date.now();
+  if(session.end){
+    if(session.end<=now)return tick();
+    session.remaining=Math.ceil((session.end-now)/1000);
+    session.end=0;
+    session.paused=true;
+  }else{
+    if(!session.remaining)reset(session.minutes===25?5:25);
+    session.end=now+session.remaining*1000;
+    session.restUntil=0;
+    session.paused=false;
+  }
+  persist();
   tick();
-  if (!remaining) reset(minutes === 25 ? 5 : 25);
-  end = end ? 0 : Date.now()+remaining*1000;
-  $('start').textContent = end ? 'Tạm dừng' : 'Tiếp tục';
-  syncActivity();
 };
-tick();
-setInterval(tick, 500);
+function resume(){restore();tick()}
+window.addEventListener('pageshow',resume);
+window.addEventListener('storage',e=>{
+  if(!e.key||e.key===sessionKey)resume();
+  if(e.key===taskKey)update();
+});
+document.addEventListener('DOMContentLoaded',resume);
+setInterval(tick,500);
 
 // Generate the six layers locally, only after a volume gesture.
 let audio;

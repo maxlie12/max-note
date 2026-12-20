@@ -34,6 +34,12 @@
     if(phase===3)return {goal:'rest',mode:'idle'};
     return {goal:'craft',mode:scene.action};
   }
+  function breakPlan(seconds){
+    if(seconds<15)return {goal:'meal',mode:'tea'};
+    if(seconds<40)return {goal:'look',mode:'stroke',friend:'cat'};
+    if(seconds<70)return {goal:'look',mode:'fetch',friend:'dog'};
+    return {goal:'rest',mode:'idle'};
+  }
   function petRoutine(hour,seconds,species){
     const phase=(Math.floor(seconds/9)+(species==='cat'?0:2))%5;
     if(hour>=22||hour<6)return 'sleep';
@@ -55,6 +61,6 @@
     }
     return moving&&entity.path.length>0;
   }
-  const api={W,H,scenes,point,hourAt,routine,petRoutine,route,move};
+  const api={W,H,scenes,point,hourAt,breakPlan,routine,petRoutine,route,move};
   if(typeof module!=='undefined')module.exports=api;else root.MaxNoteWorld=api;
 })(typeof window!=='undefined'?window:globalThis);
