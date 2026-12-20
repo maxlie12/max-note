@@ -25,6 +25,7 @@ jobs:
           node --check seasons.js
           node --test scripts/seasons.test.cjs
           node --test scripts/workspace.test.cjs
+          node --test scripts/world.test.cjs
           node --check test.js
           node test.js
           node --test vendor/pixelfx/renderer.test.mjs

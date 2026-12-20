@@ -83,13 +83,6 @@ for (const dialog of document.querySelectorAll('dialog')) {
   dialog.onclick = e => { if (e.target.closest('.close')) dialog.close(); };
 }
 $('music').onclick = () => $('mix').showModal();
-for (let i=0; i<18; i++) {
-  const p = document.createElement('i');
-  p.style.left = Math.random()*120 + '%';
-  p.style.animationDelay = -Math.random()*14 + 's';
-  $('petals').append(p);
-}
-
 function syncActivity() {
   const activity = end && minutes === 25 ? "work" : "garden";
   const scene = $("garden-life");
