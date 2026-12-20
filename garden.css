@@ -24,6 +24,7 @@ form{margin-top:8px}
 textarea{resize:vertical;height:125px;line-height:26px;background:repeating-linear-gradient(transparent 0 25px,#c4925866 25px 26px)}
 .notes{grid-column:3}
 .notes footer{justify-content:space-between}
+nav{z-index:1}
 .timer{grid-column:1;grid-row:4;text-align:center;background:#f2b478}
 .tabs button{flex:1;white-space:nowrap;font-size:14px}
 #start,button[aria-pressed=true],#save,form button{background:#486b51;color:#fffbdc;box-shadow:inset 0 3px #83a770,inset 0 -4px #34482f}
@@ -72,6 +73,7 @@ header a,time{font-size:14px;padding:8px}
 }
 @media(max-height:540px) and (min-width:560px){
 main{grid-template-rows:auto 1fr auto;grid-template-columns:1fr 1fr}
+nav{z-index:1}
 .timer{grid-column:2;grid-row:2;justify-self:end}
 nav{grid-row:3;flex-direction:row;justify-self:end}
 #channels{grid-template-columns:repeat(3,1fr)}
@@ -99,3 +101,33 @@ header{gap:5px}
 }
 @media(prefers-reduced-motion:reduce){#life-toggle{display:none}}
 #water:disabled{opacity:.65;cursor:default}#life-toggle{font-size:12px;padding-inline:6px}@media(prefers-reduced-motion:reduce){#water{display:none}}
+
+/* The backdrop can pan independently of the stationary workspace. */
+body:before{display:none}
+#vista,#indoors,#sky{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#vista{background:url(garden.webp) 54% center/cover;inset:-6px;transform:translate(var(--pan,0px));transition:transform .8s ease-out}
+#indoors{position:absolute;display:none;background-image:url(workspace/valley.webp);background-position:var(--room-x) var(--room-y)}
+#sky{position:absolute;width:100%;height:100%;image-rendering:pixelated}
+[data-inside] #indoors{display:block}
+[data-inside] #petals,html:not([data-weather=clear]) #petals,[data-sun=night] #petals{display:none}
+#places{width:540px;padding:18px}
+#map-title{padding-right:44px}
+#destinations{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+#destinations button{background:#ffe7a9;padding:4px 4px 6px;font-size:14px}
+#destinations button[aria-pressed=true]{background:#395e4f}
+#destinations i{display:block;background-image:url(workspace/valley.webp);background-size:202% 204%;height:clamp(48px,10svh,108px);border-radius:5px;margin-bottom:3px}
+#destinations button:first-child{grid-column:1/-1}
+#destinations button:first-child i{background:url(garden.webp) center 54%/cover}
+.choices{display:flex;gap:12px;margin-top:12px}
+.choices label{flex:1;font-size:14px;font-weight:bold}
+.choices select{display:block;width:100%;padding:7px 3px;font:inherit;color:inherit;background:#fff7da;border:2px solid #926137;border-radius:6px}
+#growth{font-size:14px;margin:10px 0}
+#places footer button{flex:1;font-size:14px;padding:7px 3px}
+#travel{white-space:nowrap}
+@media(max-width:970px){nav{flex-direction:column;align-items:stretch}nav button,#music{padding:6px;font-size:13px}}
+@media(max-height:540px) and (min-width:560px){nav{flex-direction:row;flex-wrap:wrap;justify-content:end;grid-column:1/-1;max-width:60%}}
+@media(prefers-reduced-motion:reduce){#vista{transition:none;transform:none}}
+@media(min-width:801px) and (min-height:541px){
+  [data-inside] #garden-life{transform:translateY(3vh)}
+  [data-inside] .timer{z-index:1}
+}

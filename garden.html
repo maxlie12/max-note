@@ -7,8 +7,10 @@
 <link rel="stylesheet" href="garden.css">
 <script defer src="logic.js"></script>
 <script defer src="garden.js"></script>
+<script defer src="valley.js"></script>
 </head>
 <body>
+<div id="vista" aria-hidden="true"><div id="indoors"></div><canvas id="sky"></canvas></div>
 <div id="petals" aria-hidden="true"></div>
 <main>
 <header><a href="./">‹ Max Note</a><button id="water">Tưới cây</button><button id="life-toggle" aria-label="Dừng chuyển động">❚❚</button><time id="clock"></time></header>
@@ -28,14 +30,25 @@
 <output aria-live="off" id="digits">25:00</output>
 <footer><button id="start">Bắt đầu</button><button id="reset" aria-label="Đặt lại đồng hồ">↻</button></footer>
 </section>
-<nav><button id="music" aria-haspopup="dialog"><b>♫</b> Âm thanh</button><button id="write" aria-haspopup="dialog">✎ Ghi chú</button></nav>
+<nav><button id="travel" aria-haspopup="dialog">⌂ Đổi cảnh</button><button id="music" aria-haspopup="dialog"><b>♫</b> Âm thanh</button><button id="write" aria-haspopup="dialog">✎ Ghi chú</button></nav>
 </main>
+<dialog id="places" class="paper" aria-labelledby="map-title">
+<button class="close" aria-label="Đóng">×</button>
+<h2 id="map-title">Thung lũng của bạn</h2>
+<div id="destinations"></div>
+<div class="choices">
+<label>Ánh sáng<select id="sun"><option value="auto">Theo giờ</option><option value="morning">Bình minh</option><option value="day">Ban ngày</option><option value="evening">Hoàng hôn</option><option value="night">Đêm sao</option></select></label>
+<label>Thời tiết<select id="weather"><option value="clear">Trời quang</option><option value="rain">Mưa rào</option><option value="snow">Tuyết rơi</option></select></label>
+</div>
+<p id="growth"></p>
+<footer><button id="feed">Cho ăn</button><button id="play">Chơi bóng</button></footer>
+</dialog>
 <dialog id="memo" aria-label="Ghi chú hôm nay"></dialog>
 <dialog id="mix" class="paper" aria-labelledby="heading">
 <button class="close" aria-label="Đóng">×</button>
 <h2 id="heading">Âm thanh khu vườn</h2>
 <div id="channels"></div>
-<button id="mute">Tắt tất cả</button>
+<button id="ambient" aria-pressed="false">Âm theo cảnh</button> <button id="mute">Tắt tất cả</button>
 <p role="status" id="soundError"></p>
 </dialog>
 <script src="living.js"></script></body>
