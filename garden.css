@@ -155,3 +155,24 @@ main>header,main>.paper,main>nav{position:relative;z-index:2}
 @media(max-width:800px) and (min-height:541px){#life-status{top:8px;bottom:auto}}
 #camera{display:none;position:absolute;z-index:1;right:8px;bottom:8px;min-height:36px;font-size:12px;padding:4px 8px;pointer-events:auto}
 @media(max-width:800px) and (min-height:541px){#camera{display:block}}
+
+#open-journal{position:absolute;z-index:1;pointer-events:auto;bottom:24px;right:28px;color:#813928}
+#journal{width:640px;padding:19px}
+#journal h2{padding-right:45px}
+#stats{font-weight:650;font-size:14px}
+.profiles{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.profiles section{border:2px solid #c49659;border-radius:9px;background:#fff8d9;padding:10px}
+.profiles canvas{width:72px;height:54px;image-rendering:pixelated;float:left;background:#e3edbd;border-radius:7px;margin:0 10px 5px 0}
+.profiles span{display:block;color:#934634;font-size:13px;font-weight:bold}
+.profiles p{clear:both;font-size:14px;min-height:40px;margin:5px 0}
+.profiles footer{gap:4px;margin-top:8px}
+.profiles button{flex:1;padding:5px 2px;font-size:13px;white-space:nowrap;border-width:2px}
+.profiles button:disabled{opacity:.6}
+#journal h3{margin:16px 0 4px;font-size:16px}
+#memories{padding:0;margin:0 0 12px;max-height:24svh;overflow:auto;font-size:14px}
+#memories li{display:flex;justify-content:space-between;gap:6px;padding:8px 0;border-bottom:1px dashed #cca96c}
+#memories time{padding:0;border:0;box-shadow:none;min-height:0;background:none;white-space:nowrap;color:#825637;font-size:12px}
+@media(max-width:650px){.profiles{grid-template-columns:1fr}.profiles p{min-height:0}#journal{padding:13px}}
+@media(max-width:800px) and (min-height:541px){#open-journal{left:8px;right:auto;bottom:8px;font-size:12px;min-height:36px;padding:4px 8px}}
+@media(min-width:801px) and (min-height:541px){[data-place=office] #open-journal,[data-place=tea] #open-journal{left:28px;right:auto}}
+@media(max-height:540px){#open-journal{left:10px;right:auto;bottom:10px;font-size:12px}}

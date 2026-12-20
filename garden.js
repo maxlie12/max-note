@@ -96,6 +96,7 @@ function tick() {
   if (end) {
     remaining = Math.max(0,Math.ceil((end-Date.now())/1000));
     if (!remaining) {
+      if (minutes===25) document.dispatchEvent(new Event('focus-complete'));
       end = 0;
       $('start').textContent = minutes === 25 ? 'Nghỉ 5 phút' : 'Tập trung lại';
       document.title = 'Hết giờ · Max Note';

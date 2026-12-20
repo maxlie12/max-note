@@ -11,7 +11,8 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const pause = document.querySelector('#life-toggle');
   let visible = false, timer, t = 0, reward = 0, manual = 0;
-  let visit='', petTime=0;
+  let visit='', petTime=0, recipient=null;
+  const friends=window.ValleyFriends, credited=new Set();
   const ink = '#39243a';
   const colors = {x:ink,w:'#fff5dd',a:'#da8245',b:'#884331',p:'#f59685',
     f:'#ffd399',y:'#ffc44d',g:'#47866b',l:'#99d47b',s:'#507599',u:'#94e6ee',r:'#e75345'};
@@ -32,6 +33,15 @@
     '....xgrrrrrrgx....','...xgggrrgggggx...','...xlgssgssglgx...','...xffsyssysffx...',
     '....xxssssssxx....','.....xssssssx.....','.....xxxxxxxx.....'
   ];
+  if(friends)for(const [id,sprite] of [['cat',cat],['dog',dog]]){
+    const portrait=document.querySelector('#'+id+'-profile canvas').getContext('2d');
+    sprite.forEach((row,j)=>[...row].forEach((c,i)=>{
+      if(colors[c]){portrait.fillStyle=colors[c];portrait.fillRect(4+i,4+j,1,1)}
+    }));
+    portrait.fillStyle=ink;
+    portrait.fillRect(8,14,3,2);
+    portrait.fillRect(13,14,3,2);
+  }
   function rect(x,y,w,h,c) {
     ctx.fillStyle = c;
     ctx.fillRect(Math.round(x),Math.round(y),w,h);
@@ -250,6 +260,10 @@
     ctx.save();ctx.translate(entity.x,entity.y);
     ctx.scale(2.8,2.8);
     pet(species==='cat'?cat:dog,0,0,entity.dir,state==='walk',state==='walk'?'idle':state);
+    if(state==='pet'||(state==='near'&&Math.floor(t)%7===0)){
+      heart(0,-13-Math.floor(t*2)%2);
+    }
+    if(state==='near')rect(-3,-6,6,1,colors.r);
     if(state==='feed'){
       stamp(['.yyyyy.','xrrrrrx','.xxxxx.'],entity.dir*7-3,0);
     }
@@ -269,22 +283,38 @@
     const pose=reward>0?'cheer':moving?'walk':actor.mode;
     const labels={cat:'Mèo',dog:'Chó'};
     const states={};
-    const ball={x:world.W*.54+18*Math.sin(t*2),y:world.H*scene.lane};
+    const ball={x:world.W*.52+42*Math.sin(t*1.6),y:world.H*scene.lane};
+    const now=Date.now();
+    const choices={};
     for(const [species,p] of Object.entries(pets)){
-      const choice=petTime>0?visit:world.petRoutine(hour,t,species);
-      const points=scene[species];
-      const goal=choice==='sleep'?0:choice==='feed'?1:choice==='play'?2:Math.floor((t+(species==='dog'?7:0))/7)%points.length;
-      const dest=choice==='play'?[ball.x/world.W+(species==='cat'?-.045:.045),ball.y/world.H]:points[goal];
-      setGoal(p,scene,choice+':'+goal+(choice==='play'?':'+Math.floor(t/3):''),dest,choice,!animate);
-      const walking=animate&&world.move(p,dt,petTime>0?210:75);
+      const invited=petTime>0&&(!recipient||recipient===species);
+      const base=world.petRoutine(hour,t,species);
+      const choice=invited?visit:friends.decide(friends.data[species],species,place,hour,t,work,now,base);
+      choices[species]=choice;
+      const points=scene[species],side=species==='cat'?-1:1;
+      const goal=choice==='sleep'?0:choice==='feed'?1:choice==='walk'?Math.floor((t+(species==='dog'?7:0))/7)%points.length:2;
+      const close=choice==='near'||choice==='pet';
+      const dest=close?[Math.max(.20,Math.min(.82,actor.x/world.W+side*.072)),Math.min(.91,actor.y/world.H+.05)]
+        :choice==='play'?[ball.x/world.W+side*.045,ball.y/world.H]:points[goal];
+      const target=choice+':'+goal+(choice==='play'?':'+Math.floor(t/4):close?':'+actor.target:'');
+      setGoal(p,scene,target,dest,choice,!animate);
+      if(close&&!moving&&!p.path.length&&Math.abs(p.x-world.W*dest[0])>22)
+        p.path=world.route(scene,p,world.point(dest));
+      const walking=animate&&world.move(p,dt,invited?235:species==='dog'?123:90);
       states[species]=walking?'walk':choice;
-      if(choice==='feed'&&!walking)p.dir=species==='cat'?1:-1;
+      if(!walking&&(choice==='feed'||close||choice==='play'))p.dir=side;
+      if(invited&&!walking&&!credited.has(species)){
+        credited.add(species);
+        friends.save(species,visit);
+      }
     }
     stage.dataset.pose=pose;
-    stage.dataset.pet=petTime>0?(Object.values(states).every(state=>state===visit)?visit:'walk'):states.cat;
+    stage.dataset.cat=states.cat;
+    stage.dataset.dog=states.dog;
+    stage.dataset.pet=petTime>0?(recipient?states[recipient]:Object.values(states).every(state=>state===visit)?visit:'walk'):states.cat;
     stage.dataset.actorX=actor.x.toFixed(1);stage.dataset.actorY=actor.y.toFixed(1);
     const status=document.getElementById('life-status');
-    const petLabels={sleep:'ngủ',play:'chơi',feed:'ăn',walk:'đi dạo'};
+    const petLabels={pet:'được vuốt ve',near:'ở bên bạn',sleep:'ngủ',play:'chơi',feed:'ăn',walk:'đi dạo'};
     const label=scene.name+' · '+poses[pose]+' · '+labels.cat+' '+petLabels[states.cat]+' · '+labels.dog+' '+petLabels[states.dog];
     if(status.textContent!==label)status.textContent=label;
 
@@ -312,9 +342,28 @@
         glow(.61*world.W,.85*world.H,18,'#7feef33e');
       }
     }
+    // Milestones remain even when completed tasks are later archived.
+    const {days,focus}=friends.data;
+    if(place==='garden'&&days.length){
+      ctx.save();ctx.translate(359,436);ctx.scale(3,3);
+      const growth=Math.min(days.length,7);
+      rect(-1,-growth-4,2,growth+4,'#724632');
+      stamp(['..ggg..','.glllg.','gglglgg','.ggggg.'],-3,-growth-6);
+      if(growth>=3)stamp(['.p..p.','p..w.p','..p...'],-3,-growth-6);
+      if(growth>=7)heart(0,-growth-8);
+      ctx.restore();
+    }
+    if(place!=='garden'&&focus){
+      for(let i=0;i<Math.min(focus,8);i++){
+        const x=410+i*26,y=18+Math.sin(i*.44)*12;
+        rect(x,y-32,2,32,'#6b432c');
+        glow(x,y,19,'#ffd880b0');
+        rect(x-5,y,12,12,'#a74629');rect(x-3,y+2,8,8,'#ffdb76');
+      }
+    }
     // Floor mats and bowls are world objects; actors render in y order.
     for(const [species,p] of Object.entries(pets))if(states[species]==='sleep')mat(p,species);
-    if(petTime>0&&visit==='play'){
+    if(Object.values(choices).includes('play')){
       ctx.save();ctx.translate(ball.x,ball.y-16*Math.abs(Math.sin(t*3)));ctx.scale(2.2,2.2);
       stamp(['.xx.','xwrx','xrrx','.xx.'],-2,-2);ctx.restore();
     }
@@ -386,7 +435,9 @@
     };
     const water = document.querySelector('#water');
     document.addEventListener('pet-visit',e=>{
-      visit=e.detail;
+      visit=typeof e.detail==='string'?e.detail:e.detail.action;
+      recipient=e.detail.id||null;
+      credited.clear();
       petTime=9;
       document.dispatchEvent(new CustomEvent('valley-action',{detail:visit}));
       paint();
@@ -408,8 +459,9 @@
     canvas.addEventListener('click',e=>{
       if(!worldTransform||root.dataset.life==='paused'||reduced.matches)return;
       const bounds=canvas.getBoundingClientRect(),x=((e.clientX-bounds.left)*canvas.width/bounds.width-worldTransform.x)/worldTransform.scale,y=((e.clientY-bounds.top)*canvas.height/bounds.height-worldTransform.y)/worldTransform.scale;
-      if(Object.values(pets||{}).some(p=>Math.hypot(x-p.x,y-p.y+12)<38)){
-        document.dispatchEvent(new CustomEvent('pet-visit',{detail:'play'}));
+      const hit=Object.entries(pets||{}).find(([,p])=>Math.hypot(x-p.x,y-p.y+12)<38);
+      if(hit){
+        document.dispatchEvent(new CustomEvent('pet-visit',{detail:{id:hit[0],action:'pet'}}));
       }else{
         const target=world.point(world.scenes[activePlace].craft);
         if(Math.hypot(x-target.x,y-target.y+18)<90)water.click();

@@ -26,3 +26,23 @@ test('daily routine follows Vietnam time with separate animal schedules',()=>{
   assert.equal(W.petRoutine(23,1,'cat'),'sleep');
   assert.notEqual(W.petRoutine(12,1,'cat'),W.petRoutine(12,1,'dog'));
 });
+const Friends=require('../friends');
+test('care has different rewards, one-minute cooldown and bounded history',()=>{
+  const m=Friends.fresh();
+  let now=Date.now();
+  for(const id of ['cat','dog'])Friends.record(m,id,'play','garden',now,'day');
+  assert.equal(m.dog.bond,2);
+  assert.equal(m.cat.bond,1);
+  assert.equal(Friends.record(m,'cat','play','garden',now+2000,'day'),false);
+  for(let i=0;i<40;i++)Friends.record(m,'cat','pet','library',now+=61000,'day');
+  assert.equal(m.history.length,30);
+  assert.equal(Friends.favorite(m.cat),'library');
+  assert.deepEqual(Friends.decode(JSON.stringify(m)),m);
+  assert.throws(()=>Friends.decode('{}'));
+  assert.equal(Friends.decide(m.cat,'cat','library',13,15,false,now,'walk'),'near');
+  assert.equal(Friends.decide(m.cat,'cat','library',23,15,false,now,'walk'),'sleep');
+  assert.equal(Friends.decide(m.dog,'dog','garden',13,19,false,now,'walk'),'play');
+  Friends.record(m,null,'grow','garden',now,'day');
+  Friends.record(m,null,'grow','garden',now,'day');
+  assert.equal(m.days.length,1);
+});

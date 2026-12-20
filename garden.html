@@ -24,7 +24,7 @@
 <textarea id="note" maxlength="2000" aria-label="Ghi chú hôm nay" placeholder="Viết vài dòng…"></textarea>
 <footer><button id="back" class="close" aria-label="Đóng">×</button><small id="saved" role="status"></small><button id="save">Lưu</button></footer>
 </section>
-<div id="garden-life"><span id="life-status"></span><button id="camera" aria-pressed="false" type="button">Toàn cảnh</button></div><div id="error" role="alert"></div>
+<div id="garden-life"><button type="button" id="open-journal" aria-haspopup="dialog">♥ Nhật ký</button><span id="life-status"></span><button id="camera" aria-pressed="false" type="button">Toàn cảnh</button></div><div id="error" role="alert"></div>
 <section class="paper timer">
 <div class="tabs"><button aria-pressed="true" id="focus">Tập trung</button><button aria-pressed="false" id="rest">Nghỉ</button></div>
 <output aria-live="off" id="digits">25:00</output>
@@ -43,6 +43,18 @@
 <p id="growth"></p>
 <footer><button id="feed">Cho ăn</button><button id="play">Chơi bóng</button></footer>
 </dialog>
+<dialog id="journal" class="paper" aria-labelledby="journal-title">
+<button class="close" aria-label="Đóng">×</button>
+<h2 id="journal-title">Nhật ký thung lũng</h2>
+<p id="stats"></p><small>Cây lớn dần qua 7 ngày có việc hoàn thành. Mỗi phiên 25 phút thắp thêm một đèn trong phòng, tối đa 8 đèn.</small><p id="warning" role="alert"></p>
+<div class="profiles">
+<section id="cat-profile"><canvas width="24" height="18" aria-hidden="true"></canvas><strong>Mèo</strong><span id="cat-bond"></span><p></p><small id="cat-spot"></small><footer></footer></section>
+<section id="dog-profile"><canvas width="24" height="18" aria-hidden="true"></canvas><strong>Chó</strong><span id="dog-bond"></span><p></p><small id="dog-spot"></small><footer></footer></section>
+</div>
+<p id="still" hidden>Bật chuyển động để chơi cùng thú cưng.</p>
+<h3>Kỷ niệm gần đây</h3><ol id="memories"></ol>
+<small>Giữ 30 kỷ niệm trên trình duyệt này. Mỗi bé được tính điểm một lần mỗi phút cho từng hoạt động.</small>
+</dialog>
 <dialog id="memo" aria-label="Ghi chú hôm nay"></dialog>
 <dialog id="mix" class="paper" aria-labelledby="heading">
 <button class="close" aria-label="Đóng">×</button>
@@ -51,5 +63,5 @@
 <button id="ambient" aria-pressed="false">Âm theo cảnh</button> <button id="mute">Tắt tất cả</button>
 <p role="status" id="soundError"></p>
 </dialog>
-<script src="world-model.js"></script><script src="living.js"></script></body>
+<script src="world-model.js"></script><script src="friends.js"></script><script src="living.js"></script></body>
 </html>

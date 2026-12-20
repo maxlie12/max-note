@@ -32,6 +32,16 @@ const World = require('../world-model');
       await page.setViewportSize({width:1280,height:720});
       if(process.env.SNAP) await page.screenshot({path:'/tmp/location'+i+'.png'});
     }
+    // Care is recorded after the pet arrives.
+    await page.click('#open-journal');
+    await page.locator('#cat-profile').getByRole('button',{name:'Vuốt ve'}).click();
+    await page.waitForFunction(()=>document.querySelector('#garden-life').dataset.cat==='pet');
+    await page.reload();
+    await page.click('#open-journal');
+    assert.match(await page.innerText('#cat-bond'),/2 ♥/);
+    assert.match(await page.innerText('#dog-bond'),/0 ♥/);
+    assert.match(await page.innerText('#memories'),/Vuốt ve/);
+    await page.click('#journal .close');
     for(const mode of ['feed','play']){
       await page.click('#travel');
       await page.click('#'+mode);
