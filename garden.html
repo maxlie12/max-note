@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vườn tập trung · Max Note</title>
+<link rel="stylesheet" href="garden.css">
+<script defer src="logic.js"></script>
+<script defer src="garden.js"></script>
+</head>
+<body>
+<div id="petals" aria-hidden="true"></div>
+<main>
+<header><a href="./">‹ Max Note</a><time id="clock"></time></header>
+<section class="paper tasks">
+<h2>Việc hôm nay <span id="count"></span></h2>
+<div id="list"></div>
+<form id="add"><input id="title" aria-label="Tên việc" maxlength="180" placeholder="Thêm việc…" required><button aria-label="Thêm việc">+</button></form>
+</section>
+<section class="paper notes">
+<h2>Ghi chú hôm nay</h2>
+<textarea id="note" maxlength="2000" aria-label="Ghi chú hôm nay" placeholder="Viết vài dòng…"></textarea>
+<footer><button id="back" class="close" aria-label="Đóng">×</button><small id="saved" role="status"></small><button id="save">Lưu</button></footer>
+</section>
+<div id="error" role="alert"></div>
+<section class="paper timer">
+<div class="tabs"><button aria-pressed="true" id="focus">Tập trung</button><button aria-pressed="false" id="rest">Nghỉ</button></div>
+<output aria-live="off" id="digits">25:00</output>
+<footer><button id="start">Bắt đầu</button><button id="reset" aria-label="Đặt lại đồng hồ">↻</button></footer>
+</section>
+<nav><button id="music" aria-haspopup="dialog"><b>♫</b> Âm thanh</button><button id="write" aria-haspopup="dialog">✎ Ghi chú</button></nav>
+</main>
+<dialog id="memo" aria-label="Ghi chú hôm nay"></dialog>
+<dialog id="mix" class="paper" aria-labelledby="heading">
+<button class="close" aria-label="Đóng">×</button>
+<h2 id="heading">Âm thanh khu vườn</h2>
+<div id="channels"></div>
+<button id="mute">Tắt tất cả</button>
+<p role="status" id="soundError"></p>
+</dialog>
+</body>
+</html>
