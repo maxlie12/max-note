@@ -27,3 +27,26 @@ body{isolation:isolate}.season-world{position:fixed;inset:0;z-index:-1;overflow:
 [data-desk-motion="light"] .season-edge i,[data-desk-motion="off"] .season-edge i,[data-desk-paused] .season-edge i,body[data-view="focus"] .season-edge i{animation:none;opacity:0}[data-desk-motion="off"] .season-layer,body[data-view="focus"] .season-layer{transition:none}[data-desk-motion="off"] .season-layer.is-visible,body[data-view="focus"] .season-layer.is-visible{opacity:.28}
 @media(max-width:900px){.season-edge{width:18px}.season-world:after{background:linear-gradient(90deg,transparent,var(--bg) 10%,var(--bg) 90%,transparent)}.season-layer.is-visible{opacity:.45}.season-edge i:nth-child(n+4){display:none}.season-edge i{width:4px;height:4px}.desk-shell{z-index:auto}.desk-header{z-index:1}}
 @media(prefers-reduced-motion:reduce){.season-edge i{animation:none!important;opacity:0!important}.season-layer{transition:none!important}}
+
+
+/* Studio window, with the same stage coordinates as living.js. */
+.desk-scene{min-height:clamp(286px,24vw,390px)}
+.scene-art{background-image:url("workspace/studio.webp");background-size:100% 100%}
+.scene-art canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+.scene-art .scene-pet{display:none}
+.scene-art .scene-lantern{left:85%;top:2%;height:36%;background:radial-gradient(ellipse,#ffdd88aa,transparent 68%)}
+.scene-art .scene-steam{left:24%;top:43%}
+.scene-art .scene-companion{bottom:10%;left:60%;width:clamp(90px,21%,155px)}
+.scene-art .scene-spirit{top:32%;left:80%;width:6%}
+.scene-copy{width:min(45%,285px);background:#352239ed;border-color:#efb46d;box-shadow:0 3px #311f30}
+[data-season-light=night] .scene-art{filter:brightness(.78) saturate(.85)}
+[data-season-light=night] .scene-art:before{content:"";position:absolute;inset:11% 11.5% 41% 37.5%;background:linear-gradient(#231a62bb,#2c368a55);mix-blend-mode:multiply}
+@media(max-width:650px){
+  .desk-scene{display:flex;flex-direction:column;align-items:stretch;min-height:0;background:#352239}
+  .scene-art{position:relative;inset:auto;width:100%;aspect-ratio:2.05}
+  .scene-art .scene-companion{width:24%;left:56%}
+  .scene-copy{width:100%;margin:0;padding:10px 12px;border:0;border-top:2px solid #b97d50;border-radius:0}
+  .scene-copy h2{font-size:17px;margin:2px 0}
+  .scene-copy p{margin:3px 0 7px}
+  .scene-copy .scene-kicker{font-size:10px}
+}
