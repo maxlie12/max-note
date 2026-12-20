@@ -131,3 +131,27 @@ body:before{display:none}
   [data-inside] #garden-life{transform:translateY(3vh)}
   [data-inside] .timer{z-index:1}
 }
+
+/* World is rendered once with one camera and one coordinate system.
+   On upright phones the viewport stays between the tasks and timer. */
+#vista{inset:0;filter:brightness(.52) saturate(.85);transform:none;transition:none}
+#garden-life{position:fixed;inset:0;width:auto;height:auto;transform:none;z-index:0;min-height:0;pointer-events:none}
+main>header,main>.paper,main>nav{position:relative;z-index:2}
+#garden-life canvas{pointer-events:auto;cursor:crosshair}
+#life-status{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);padding:4px 10px;font-size:12px;color:#fff8d9;background:#38283bcc;border:1px solid #e4ba79;border-radius:5px;white-space:nowrap;pointer-events:none}
+@media(max-width:800px) and (min-height:541px){
+  main{grid-template-rows:auto auto minmax(195px,1fr) auto}
+  #garden-life{position:relative;inset:auto;grid-row:3;grid-column:1/-1;align-self:stretch;overflow:hidden;border:2px solid #e6c18a;border-radius:12px;min-height:195px;box-shadow:0 4px 0 #392b3b90}
+  #life-status{bottom:7px;max-width:98%;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-height:540px){#life-status{bottom:12px;left:50%}}
+[data-inside] #garden-life{transform:none}
+#life-status{z-index:1}
+@media(min-width:801px) and (min-height:541px){
+  [data-place=office] .timer,[data-place=tea] .timer{grid-column:3;justify-self:end;width:268px}
+}
+@media(max-height:540px){#life-status{font-size:11px;bottom:54px;max-width:45%;overflow:hidden;text-overflow:ellipsis}}
+@media(min-width:801px) and (min-height:541px){#life-status{top:18px;bottom:auto}}
+@media(max-width:800px) and (min-height:541px){#life-status{top:8px;bottom:auto}}
+#camera{display:none;position:absolute;z-index:1;right:8px;bottom:8px;min-height:36px;font-size:12px;padding:4px 8px;pointer-events:auto}
+@media(max-width:800px) and (min-height:541px){#camera{display:block}}

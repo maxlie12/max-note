@@ -1,5 +1,6 @@
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
+const World = require('../world-model');
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -18,15 +19,32 @@ const assert = require('node:assert/strict');
       await page.selectOption('#weather',i===3?'rain':'clear');
       await page.locator('#destinations button').nth(i).click();
       assert.equal(await page.getAttribute('html','data-place'),place);
+      const from=await page.locator('#garden-life').evaluate(e=>[Number(e.dataset.actorX),Number(e.dataset.actorY)]);
       await page.click('#water');
       await pose(action);
+      const arrived=await page.locator('#garden-life').evaluate(e=>[Number(e.dataset.actorX),Number(e.dataset.actorY)]);
+      const target=World.point(World.scenes[place].craft);
+      assert.ok(Math.abs(arrived[0]-target.x)<1 && Math.abs(arrived[1]-target.y)<1);
+      assert.ok(Math.hypot(from[0]-arrived[0],from[1]-arrived[1])>10);
+      await page.setViewportSize({width:390,height:844});
+      const resized=await page.locator('#garden-life').evaluate(e=>[Number(e.dataset.actorX),Number(e.dataset.actorY)]);
+      assert.deepEqual(resized,arrived);
+      await page.setViewportSize({width:1280,height:720});
       if(process.env.SNAP) await page.screenshot({path:'/tmp/location'+i+'.png'});
     }
     for(const mode of ['feed','play']){
       await page.click('#travel');
       await page.click('#'+mode);
-      await page.waitForFunction(m=>document.querySelector('#garden-life').dataset.pet===m,mode);
+      await page.waitForFunction(m=>document.querySelector('#garden-life').dataset.pet===m,mode,{timeout:8000});
     }
+    await page.click('#travel');
+    await page.selectOption('#sun','night');
+    await page.locator('#destinations button').nth(1).click();
+    await pose('sleep');
+    await page.waitForFunction(()=>document.querySelector('#garden-life').dataset.pet==='sleep');
+    await page.click('#travel');
+    await page.selectOption('#sun','day');
+    await page.locator('#destinations button').nth(0).click();
     await page.click('#music');
     await page.click('#ambient');
     await page.waitForFunction(()=>channels[2].gain?.gain.value>0);
@@ -54,6 +72,10 @@ const assert = require('node:assert/strict');
     for(const width of [1366,390,320,844]) {
       await page.setViewportSize({width,height:width===844?390:800});
       if(width===390) {
+        await page.click('#camera');
+        assert.equal(await page.getAttribute('#camera','aria-pressed'),'true');
+        await page.click('#camera');
+        assert.equal(await page.getAttribute('#camera','aria-pressed'),'false');
         await page.click('#write');
         await page.click('#back');
       }

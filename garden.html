@@ -10,8 +10,8 @@
 <script defer src="valley.js"></script>
 </head>
 <body>
-<div id="vista" aria-hidden="true"><div id="indoors"></div><canvas id="sky"></canvas></div>
-<div id="petals" aria-hidden="true"></div>
+<div id="vista" aria-hidden="true"><div id="indoors"></div></div>
+
 <main>
 <header><a href="./">‹ Max Note</a><button id="water">Tưới cây</button><button id="life-toggle" aria-label="Dừng chuyển động">❚❚</button><time id="clock"></time></header>
 <section class="paper tasks">
@@ -24,7 +24,7 @@
 <textarea id="note" maxlength="2000" aria-label="Ghi chú hôm nay" placeholder="Viết vài dòng…"></textarea>
 <footer><button id="back" class="close" aria-label="Đóng">×</button><small id="saved" role="status"></small><button id="save">Lưu</button></footer>
 </section>
-<div id="garden-life" aria-hidden="true"></div><div id="error" role="alert"></div>
+<div id="garden-life"><span id="life-status"></span><button id="camera" aria-pressed="false" type="button">Toàn cảnh</button></div><div id="error" role="alert"></div>
 <section class="paper timer">
 <div class="tabs"><button aria-pressed="true" id="focus">Tập trung</button><button aria-pressed="false" id="rest">Nghỉ</button></div>
 <output aria-live="off" id="digits">25:00</output>
@@ -51,5 +51,5 @@
 <button id="ambient" aria-pressed="false">Âm theo cảnh</button> <button id="mute">Tắt tất cả</button>
 <p role="status" id="soundError"></p>
 </dialog>
-<script src="living.js"></script></body>
+<script src="world-model.js"></script><script src="living.js"></script></body>
 </html>
