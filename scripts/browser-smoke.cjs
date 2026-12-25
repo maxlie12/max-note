@@ -195,8 +195,38 @@ async function workspaceScenario(browser,width) {
  assert.deepEqual(errors,[]);await context.close();console.log('PASS workspace '+width);
 }
 
+async function catCursorScenario(browser) {
+  const context=await browser.newContext({viewport:{width:1280,height:800}});
+  try{
+    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await openWithRetry(page);
+    const cat=page.locator('canvas.max-cat-cursor');
+    await page.locator('.desk-brand').hover();
+    await cat.waitFor({state:'visible'});
+    assert.equal(await cat.evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+    await page.waitForFunction(()=>document.querySelector('.max-cat-cursor')?.dataset.state==='sit');
+    await page.locator('#desk-settings').click();
+    await page.locator('#cat-cursor-choice').selectOption('off');
+    await cat.waitFor({state:'detached'});
+    await page.reload();
+    await page.locator('#desk-settings').click();
+    assert.equal(await page.locator('#cat-cursor-choice').inputValue(),'off');
+    await page.locator('#cat-cursor-choice').selectOption('cat');
+    await page.locator('#desk-motion-choice').selectOption('off');
+    await page.locator('.desk-brand').hover();
+    assert.equal(await cat.isVisible(),false);
+    await page.locator('#desk-motion-choice').selectOption('full');
+    await tab(page,'inbox');await page.locator('#title').hover();
+    assert.equal(await cat.isVisible(),false);
+    await tab(page,'focus');await page.locator('.desk-brand').hover();
+    assert.equal(await cat.isVisible(),false);
+    assert.deepEqual(errors,[]);
+    console.log('PASS cat cursor: desktop behavior, preference and focus/input suppression');
+  }finally{await context.close();}
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  try { await require('./workspace-navigation.cjs')(browser); await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await workspaceScenario(browser,320); await workspaceScenario(browser,390); await workspaceScenario(browser,1280); }
+  try { await require('./workspace-navigation.cjs')(browser); await scenario(browser, 390); await scenario(browser, 320); await focusLimitScenario(browser); await failedWriteScenario(browser); await workspaceScenario(browser,320); await workspaceScenario(browser,390); await workspaceScenario(browser,1280); await catCursorScenario(browser); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
