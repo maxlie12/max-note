@@ -56,3 +56,6 @@ body{isolation:isolate}.season-world{position:fixed;inset:0;z-index:-1;overflow:
 @media(prefers-reduced-motion:no-preference){
 [data-desk-motion=full]:not([data-desk-paused]) body:not([data-view=focus]) .scene-art:after{animation:desk-glow 4.5s ease-in-out infinite alternate}
 }
+
+#cat-cursor-choice{min-height:44px}
+@media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){[data-cat-settings]{display:none!important}}

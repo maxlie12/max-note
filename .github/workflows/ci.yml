@@ -19,6 +19,8 @@ jobs:
           node-version: '22'
       - name: Syntax and logic checks
         run: |
+          node --check cat-cursor.js
+          node --test scripts/cat-cursor.test.mjs
           node --check logic.js
           node --check appearance.js
           node --check workspace.js
