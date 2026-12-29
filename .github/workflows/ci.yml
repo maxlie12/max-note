@@ -31,6 +31,7 @@ jobs:
           node --test vendor/pixelfx/renderer.test.mjs
           node --check scripts/check-agent-kit.mjs
           node scripts/check-agent-kit.mjs
+          node scripts/duo.test.mjs
 
   browser-smoke:
     runs-on: ubuntu-latest

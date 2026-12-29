@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="vi" data-theme="cozy"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="icon.svg"><title>Max Note — AI Duo</title>
+<style>
+/* Cozy 16-bit palette, same values as workspace.css [data-theme="cozy"]. */
+:root{--ink:#32263f;--muted:#6e596c;--accent:#794d87;--accent-contrast:#fff;--bg:#f4e7df;--line:#e4c9bd;--panel:#fff3e5;--danger:#9b344f;--header:#372740;--field-bg:#fff9f0;--input-line:#c6aab7;--pill-bg:#eee0f1;--pill-text:#634370;--focus-ring:#9258a7;--notice:#326b4c;--claude:#c96f3b;--codex:#2f8f6a;--nav:#392c46;--nav-line:#8c6986}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+h1,h2,h3,p{margin:0}
+.desk-header{padding:14px clamp(14px,3vw,40px);display:flex;align-items:center;gap:12px;border-bottom:3px solid #a77b98;background:var(--header);color:#fff1df}
+.desk-header>span{font:700 31px monospace;color:#f9cc86;text-shadow:3px 3px #94586c}
+.desk-header h1{font:800 24px/1.2 ui-monospace,monospace;letter-spacing:2px}
+.desk-header p{font-size:12px;color:#efcfdc}
+.kicker{display:block;font:700 11px ui-monospace,monospace;letter-spacing:.9px;color:var(--muted);text-transform:uppercase}
+.shell{max-width:1500px;margin:auto;display:grid;grid-template-columns:230px minmax(0,1fr) 290px;gap:16px;padding:16px 20px 30px;align-items:start}
+.shell>*{min-width:0}
+/* Sidebar */
+.side{position:sticky;top:12px;display:flex;flex-direction:column;gap:6px;padding:12px 9px;background:var(--nav);border:2px solid var(--nav-line);border-radius:12px;box-shadow:0 4px 0 #211d2933;color:#f5e5ef}
+.side .kicker{color:#ffd394;margin:8px 6px 2px}
+.side button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:#f5e5ef;background:transparent;border:1px solid transparent;border-radius:6px;padding:8px;min-height:44px;font:inherit;cursor:pointer}
+.side button[aria-current="true"]{color:#fff7e8;background:#73516d;border-color:#ab7e99}
+.side button.add{border:1px dashed #ab7e99;color:#ffd394}
+.avatar{flex:0 0 36px;height:36px;background:#fff1df center/80% no-repeat;border:2px solid #d7af9f;border-radius:6px;image-rendering:pixelated}
+.avatar.claude{background-image:url("workspace/witch.svg");border-color:var(--claude)}
+.avatar.codex{background-image:url("workspace/knight.svg");border-color:var(--codex)}
+.avatar.group{background-image:url("workspace/companion.svg")}
+.ch small{display:block;font-size:12px;color:#e8cfe0}
+.ch small.busy{color:#ffd394}
+.dots::after{content:"";animation:dots 1.2s steps(4,end) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.busy-glow{animation:glow 1s steps(2,end) infinite}
+@keyframes glow{50%{box-shadow:0 0 0 3px #ffd394}}
+.nav-landscape{height:90px;background:url("workspace/landscape.svg") bottom center/cover no-repeat;border-radius:5px;opacity:.85;margin-top:8px}
+/* Main */
+.card{background:var(--panel);border:2px solid var(--line);border-radius:12px;box-shadow:0 3px 0 #b992a43d;padding:14px}
+.room{display:flex;flex-direction:column;gap:12px}
+.room-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--header);color:#fff1df;border:2px solid #b18a98}
+.room-head .kicker{color:#ffd394}
+.room-head h2{font:800 20px ui-monospace,monospace}
+.room-head .grow{flex:1}
+.room-head button{background:#533b60;color:#fff1df;border-color:#937092;box-shadow:none}
+#log{display:flex;flex-direction:column;gap:10px;min-height:300px;max-height:62vh;overflow:auto;padding:4px}
+.msg{display:flex;gap:10px;align-items:flex-start;max-width:88%}
+.msg .bubble{padding:9px 13px;border:2px solid var(--line);background:var(--field-bg);border-radius:8px;box-shadow:3px 3px 0 var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg b{display:block;font-size:12px;color:var(--muted)}
+.msg .tag{display:inline-block;font-size:11px;background:var(--pill-bg);color:var(--pill-text);border-radius:4px;padding:0 6px;margin-left:6px}
+.msg.user{align-self:flex-end}
+.msg.user .bubble{background:#ebdcef;border-color:#ad82b8}
+.msg.claude .bubble{border-left:6px solid var(--claude)}
+.msg.codex .bubble{border-left:6px solid var(--codex)}
+.msg.error .bubble{color:var(--danger);border-color:var(--danger)}
+.msg.duo .bubble{background:var(--pill-bg);color:var(--pill-text);font-size:13px}
+pre.diff{font:12px/1.4 ui-monospace,monospace;background:#2b2135;color:#f5e5ef;padding:8px;border-radius:6px;max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.typing .bubble{color:var(--muted);font-style:italic}
+.empty{color:var(--muted);text-align:center;margin:30px 10px}
+.composer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+textarea{flex:1 1 100%;min-height:70px;font:inherit;padding:8px;border:2px solid var(--input-line);border-radius:6px;background:var(--field-bg);color:var(--ink);resize:vertical}
+input,select{font:inherit;border:2px solid var(--input-line);border-radius:6px;background:var(--field-bg);color:var(--ink);padding:6px;min-height:40px}
+button{font:inherit;border:2px solid var(--line);border-radius:6px;background:var(--field-bg);color:var(--ink);padding:8px 14px;min-height:44px;cursor:pointer;box-shadow:2px 2px 0 var(--line)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-contrast)}
+button.mission{background:#eec28c;border-color:#c99659;color:#392a45;font-weight:700}
+button:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+#status{font-size:13px;color:var(--muted)}
+#warn{color:var(--danger);font-size:13px}
+/* Right panel */
+.panel{display:flex;flex-direction:column;gap:12px}
+.panel h3{font-size:16px;margin:2px 0 8px}
+.panel label{display:block;font-size:13px;font-weight:600;margin-top:8px}
+.role-card{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px;border:2px solid var(--line);border-radius:8px;background:var(--field-bg)}
+.role-card.codex{border-left:6px solid var(--codex)}.role-card.claude{border-left:6px solid var(--claude)}
+.role-card .grow{flex:1;min-width:0}
+.role-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:4px;font:700 11px ui-monospace,monospace;letter-spacing:.6px;text-transform:uppercase;background:var(--pill-bg);color:var(--pill-text)}
+.role-card p{font-size:13px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.role-card button{padding:4px 10px;font-size:13px}
+.panel select{width:100%}
+.note{font-size:13px;margin-top:8px;padding:8px;border:1px dashed var(--input-line);border-radius:6px;background:var(--field-bg)}
+.focus-line{font-size:13px;margin-top:8px;color:var(--notice);font-weight:600}
+.muted{color:var(--muted);font-size:12px}
+#missions{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}
+#missions li{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--field-bg)}
+.step{display:inline-block;font-size:11px;border-radius:4px;padding:0 6px;margin:4px 4px 0 0;background:var(--pill-bg);color:var(--pill-text)}
+.step.working{background:#ffe6a4;color:#5a3d12}.step.done{background:#d5eedd;color:#1f5a3a}.step.error{background:#f6d6dc;color:var(--danger)}
+.ctx-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:30vh;overflow:auto}
+.ctx-list li{display:flex;gap:6px;align-items:flex-start;font-size:13px;border:1px solid var(--line);border-radius:6px;padding:6px;background:var(--field-bg)}
+.ctx-list label{flex:1;margin:0;font-weight:600;overflow-wrap:anywhere}
+.ctx-list button,.msg .save{padding:2px 8px;min-height:32px;font-size:12px;box-shadow:none}
+.msg .save{margin-top:6px}
+#ctx-box pre{max-height:30vh}
+@media (max-width:1000px){.shell{grid-template-columns:1fr}.side{position:static}}
+@media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:"…"}.busy-glow{animation:none;box-shadow:0 0 0 3px #ffd394}}
+</style>
+<link rel="stylesheet" href="workspace-links.css">
+</head>
+<body>
+<header class="desk-header"><span aria-hidden="true">▤</span><div><h1>AI DUO</h1><p>Cozy 16-bit · Claude ⇄ ChatGPT cùng làm việc với bạn · chỉ chạy trên máy (node duo-server.mjs)</p></div></header>
+<nav class="workspace-links" aria-label="Chế độ làm việc"><a href="./">Cozy 16-bit</a><a href="garden.html">🌱 Vườn tập trung</a><a href="office.html">Command Center</a><a href="clarity.html">Clarity</a><a href="duo.html" aria-current="page">AI Duo</a></nav>
+<div class="shell">
+  <nav class="side" aria-label="Thư mục và kênh">
+    <span class="kicker">Thư mục đang làm</span>
+    <div id="folders"></div>
+    <button type="button" class="add" id="add-folder">＋ Thư mục mới</button>
+    <span class="kicker">Kênh</span>
+    <div id="channels"></div>
+    <div class="nav-landscape" aria-hidden="true"></div>
+  </nav>
+
+  <main class="room">
+    <div class="card room-head">
+      <div class="grow"><span class="kicker" id="room-kicker"></span><h2 id="room-title"></h2></div>
+      <button type="button" id="rename">Đổi tên</button>
+      <button type="button" id="delete">Xóa thư mục</button>
+    </div>
+    <div class="card"><div id="log" aria-live="polite"></div></div>
+    <form class="card composer" id="f">
+      <label for="text" class="kicker">Tin nhắn</label>
+      <textarea id="text" placeholder="Nhắn… (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+      <span id="group-tools" style="display:contents">
+        <label>Số vòng <input id="rounds" type="number" min="1" max="10" value="1" style="width:4.5em"></label>
+        <label title="AI làm sau được sửa file trong worktree riêng của thư mục, không đụng repo đang mở"><input type="checkbox" id="allow-edit"> Cho phép sửa file</label>
+        <button type="button" class="mission" id="assign">📋 Giao nhiệm vụ</button>
+      </span>
+      <button class="primary" id="send">Gửi</button>
+      <button type="button" id="stop" disabled>Dừng</button>
+      <span id="status" role="status"></span>
+      <p id="warn" role="alert"></p>
+      <p class="muted" style="flex-basis:100%">Nội dung, vai trò và ghi chú đang gắn sẽ được gửi tới Claude và ChatGPT qua CLI trên máy. Lịch sử chỉ lưu trong trình duyệt này.</p>
+    </form>
+  </main>
+
+  <aside class="panel" aria-label="Thông tin nhóm">
+    <section class="card">
+      <span class="kicker">01 / Đội</span><h3>Vai trò trong thư mục</h3>
+      <div class="role-card codex"><span class="avatar codex" aria-hidden="true"></span><div class="grow"><strong>ChatGPT</strong><span class="role-tag" id="tag-codex"></span><p id="desc-codex"></p></div><button type="button" data-edit="codex" aria-label="Sửa vai trò ChatGPT">✎ Sửa</button></div>
+      <div class="role-card claude"><span class="avatar claude" aria-hidden="true"></span><div class="grow"><strong>Claude</strong><span class="role-tag" id="tag-claude"></span><p id="desc-claude"></p></div><button type="button" data-edit="claude" aria-label="Sửa vai trò Claude">✎ Sửa</button></div>
+      <label for="first">Giao nhiệm vụ: ai làm trước</label>
+      <select id="first"><option value="codex">ChatGPT → Claude</option><option value="claude">Claude → ChatGPT</option></select>
+    </section>
+    <section class="card">
+      <span class="kicker">02 / Ghi chú</span><h3>Liên kết Max Note</h3>
+      <label for="task">Việc đang làm của thư mục</label>
+      <select id="task"></select>
+      <div id="note" class="note"></div>
+      <p id="focus" class="focus-line" role="status"></p>
+      <p class="muted">Đọc từ Max Note và Vườn tập trung trên trình duyệt này, không sửa task. <a href="garden.html">Bắt đầu focus ↗</a></p>
+    </section>
+    <section class="card">
+      <span class="kicker">04 / Code</span><h3>Thay đổi của AI</h3>
+      <p class="muted">Khi tick "Cho phép sửa file", AI làm sau sửa trong một worktree riêng trên nhánh <code id="branch"></code>, tạo từ commit gần nhất. Repo bạn đang mở không bị đụng tới.</p>
+      <button type="button" id="show-diff">Xem thay đổi</button>
+      <div id="diff-box"></div>
+    </section>
+    <section class="card">
+      <span class="kicker">05 / Context Bridge</span><h3>Tài liệu của thư mục</h3>
+      <p class="muted">Nhập Markdown, TXT hoặc <code>conversations.json</code> trong file export của ChatGPT (giải nén ZIP trước). File export gốc chỉ được đọc trong trình duyệt; chỉ cuộc hội thoại bạn chọn mới được lưu, vào thư mục <code>../max-note-duo-context</code> nằm ngoài repo, sau khi đã ẩn secret. Mỗi lượt chỉ gửi vài đoạn liên quan trong các tài liệu được tick, cho cả Claude lẫn ChatGPT.</p>
+      <label for="ctx-file">Nhập file</label>
+      <input type="file" id="ctx-file" accept=".md,.markdown,.txt,.json" multiple style="width:100%">
+      <div id="ctx-pick" hidden>
+        <label for="ctx-filter">Tìm theo tên hội thoại</label>
+        <input id="ctx-filter" type="search" style="width:100%">
+        <label for="ctx-conv">Chọn đúng một cuộc hội thoại</label>
+        <select id="ctx-conv"></select>
+        <pre id="ctx-prev" class="diff" aria-label="Xem trước nội dung sẽ lưu"></pre>
+        <button type="button" id="ctx-import">Nhập cuộc hội thoại này</button>
+        <button type="button" id="ctx-cancel">Hủy</button>
+      </div>
+      <ul id="ctx-docs" class="ctx-list"></ul>
+      <label><input type="checkbox" id="use-ctx" checked> Gửi kèm đoạn liên quan</label>
+      <button type="button" id="ctx-preview">Xem trước đoạn sẽ gửi</button>
+      <div id="ctx-box"></div>
+      <p id="ctx-msg" class="muted" role="status"></p>
+    </section>
+    <section class="card">
+      <span class="kicker">03 / Nhiệm vụ</span><h3>Đã giao trong thư mục</h3>
+      <ul id="missions"></ul>
+    </section>
+  </aside>
+</div>
+<script src="logic.js"></script>
+<script src="duo.js"></script>
+<script>
+const { KEY, AGENTS, NAMES } = Duo, N = window.MaxNote
+const $ = id => document.getElementById(id)
+let store, channel = 'group', running = false, stopped = false, docs = [], convs = []
+const busy = { codex: '', claude: '' } // '' = rảnh, otherwise the status text shown in the sidebar
+
+function load() {
+  const raw = localStorage.getItem(KEY)
+  if (raw === null) return Duo.fresh()
+  try { return Duo.normalize(raw) } catch {
+    try { localStorage.setItem(KEY + '-broken', raw) } catch {}
+    $('warn').textContent = 'Dữ liệu AI Duo cũ bị hỏng, đã cất bản gốc vào ' + KEY + '-broken và bắt đầu mới.'
+    return Duo.fresh()
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)) }
+  catch { $('warn').textContent = 'Không lưu được lịch sử (bộ nhớ trình duyệt đầy?). Tin nhắn mới chỉ còn trong tab này.' }
+}
+const folder = () => store.folders.find(f => f.id === store.active)
+const notes = () => N.load(localStorage.getItem('max-note-mvp-v1')).tasks
+const linkedTask = f => notes().find(t => t.id === f.taskId) || null
+function focusNow() {
+  let s = null
+  try { s = JSON.parse(localStorage.getItem('max-note-garden-session-v1')) } catch {}
+  const t = notes().find(t => t.id === localStorage.getItem('max-note-garden-task-v1'))
+  return Duo.focusText(Duo.focusInfo(s), t?.title)
+}
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+function bubble(m) {
+  const row = el('div', 'msg ' + m.who), b = el('div', 'bubble'), who = el('b', '', NAMES[m.who] ?? m.who)
+  if (m.mission) who.append(el('span', 'tag', '📋 nhiệm vụ'))
+  if (AGENTS.includes(m.who) || m.who === 'user') row.append(el('span', 'avatar ' + (m.who === 'user' ? 'group' : m.who)))
+  b.append(who, m.text)
+  if (AGENTS.includes(m.who) && m.at) {
+    // Shares this answer with the other agent through the folder's Context Bridge.
+    const s = el('button', 'save', '📎 Lưu vào context'); s.type = 'button'
+    s.onclick = () => importText(`duo-${m.who}-${(m.at || now()).slice(0, 19).replace(/[^0-9]/g, '')}.md`, `${NAMES[m.who]} · ${(m.at || '').slice(0, 16).replace('T', ' ')}`, 'duo', m.text)
+    b.append(el('br'), s)
+  }
+  row.append(b)
+  if (m.who === 'user') row.prepend(row.lastChild)
+  return row
+}
+
+function render() {
+  const f = folder()
+  $('folders').replaceChildren(...store.folders.map(x => {
+    const b = el('button', '', '📁 ' + x.name); b.type = 'button'
+    b.setAttribute('aria-current', x.id === f.id); b.onclick = () => { store.active = x.id; save(); render(); refreshDocs() }; return b
+  }))
+  $('channels').replaceChildren(...['group', ...AGENTS].map(c => {
+    const b = el('button', 'ch'); b.type = 'button'; b.setAttribute('aria-current', c === channel)
+    const st = c === 'group' ? (busy.codex || busy.claude ? 'đang làm việc' : 'Cả hai cùng nghe') : (busy[c] || 'Rảnh')
+    const working = c === 'group' ? !!(busy.codex || busy.claude) : !!busy[c]
+    const av = el('span', 'avatar ' + c + (working ? ' busy-glow' : '')); av.setAttribute('aria-hidden', 'true')
+    const label = el('span', '', c === 'group' ? 'Cả nhóm' : NAMES[c]), small = el('small', working ? 'busy dots' : '', st)
+    label.append(small); b.append(av, label); b.onclick = () => { channel = c; render() }; return b
+  }))
+  $('room-kicker').textContent = channel === 'group' ? 'Kênh chung · cả hai cùng trả lời' : 'Chat riêng với ' + NAMES[channel]
+  $('room-title').textContent = f.name
+  $('branch').textContent = 'duo/' + Duo.workSlug(f)
+  $('group-tools').hidden = channel !== 'group'
+  $('group-tools').style.display = channel === 'group' ? 'contents' : 'none'
+  $('send').textContent = channel === 'group' ? 'Gửi cả nhóm' : 'Gửi cho ' + NAMES[channel]
+  $('text').placeholder = channel === 'group' ? 'Nhắn cho cả nhóm, hoặc viết nhiệm vụ rồi bấm Giao nhiệm vụ… (Enter để gửi, Shift+Enter xuống dòng)' : 'Nhắn riêng cho ' + NAMES[channel] + '… (Enter để gửi, Shift+Enter xuống dòng)'
+  for (const x of ['send', 'assign', 'allow-edit']) $(x).disabled = running
+  $('stop').disabled = !running
+  $('delete').disabled = running || store.folders.length < 2
+
+  const log = f.chats[channel].map(bubble)
+  for (const who of AGENTS) if (busy[who] && (channel === 'group' || channel === who)) {
+    const t = bubble({ who, text: busy[who] }); t.classList.add('typing'); t.querySelector('.bubble').classList.add('dots'); log.push(t)
+  }
+  $('log').replaceChildren(...(log.length ? log : [el('p', 'empty', channel === 'group'
+    ? 'Nhắn ở đây thì cả ChatGPT và Claude cùng trả lời. Viết nhiệm vụ rồi bấm "Giao nhiệm vụ" để mỗi bên làm đúng vai trò của mình.'
+    : 'Chat riêng với ' + NAMES[channel] + '. Bên kia không thấy cuộc trò chuyện này.')]))
+  $('log').scrollTop = $('log').scrollHeight
+
+  for (const who of AGENTS) {
+    const [tag, ...rest] = f.roles[who].split(':')
+    $('tag-' + who).textContent = rest.length ? tag.trim() : 'Vai trò'
+    $('desc-' + who).textContent = (rest.length ? rest.join(':') : tag).trim()
+  }
+  $('first').value = f.first
+  renderNote(f)
+  $('missions').replaceChildren(...(f.missions.length ? [...f.missions].reverse().map(m => {
+    const li = el('li'); li.append(el('div', '', m.text.length > 140 ? m.text.slice(0, 140) + '…' : m.text))
+    if (m.edit) li.append(el('span', 'step', '✎ sửa file'))
+    for (const s of m.steps) li.append(el('span', 'step ' + s.state, NAMES[s.who] + ': ' + { waiting: 'chờ nhận việc', working: 'đang làm', done: 'xong', error: 'lỗi / dừng' }[s.state]))
+    return li
+  }) : [el('li', 'muted', 'Chưa giao nhiệm vụ nào.')]))
+}
+function renderNote(f = folder()) {
+  const tasks = notes(), t = tasks.find(x => x.id === f.taskId)
+  if (document.activeElement !== $('task')) {
+    const active = N.sortTasks(tasks.filter(x => x.status !== 'done' || x.id === f.taskId))
+    $('task').replaceChildren(new Option('— Chưa gắn ghi chú —', ''), ...active.map(x => new Option((x.focus ? '★ ' : '') + x.title, x.id)))
+    $('task').value = t ? t.id : ''
+  }
+  $('note').textContent = t ? `${N.statusLabel(t.status)} · ${t.project}${t.next ? ' · Bước tiếp: ' + t.next : ''}${t.due ? ' · Hạn ' + t.due : ''}` : (f.taskId ? 'Ghi chú đã gắn không còn trên trình duyệt này.' : 'Gắn một việc trong Max Note để hai AI biết bạn đang làm gì.')
+  $('focus').textContent = '⏱ ' + focusNow()
+}
+
+async function api(path, body) {
+  let r
+  try { r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }
+  catch { throw new Error('Không kết nối được server. Chạy "node duo-server.mjs" rồi mở http://127.0.0.1:8787/duo.html') }
+  const data = await r.json().catch(() => ({ error: 'AI Duo chỉ chạy qua node duo-server.mjs trên máy, không chạy trên bản Vercel.' }))
+  if (!r.ok) throw new Error(data.error)
+  return data
+}
+const lastUser = t => [...t].reverse().find(m => m.who === 'user')?.text || ''
+async function turn(f, who, transcript, opts = {}) {
+  const ctx = { task: linkedTask(f), focus: focusNow(), ...opts }
+  // Selective: the query picks old messages and document chunks; the whole thread is never resent.
+  const query = (opts.mission?.text || lastUser(transcript)).slice(0, 8000)
+  return api('/turn', { who, transcript: Duo.pickHistory(transcript.filter(m => !(m.who === 'duo' && m.text.startsWith('📎'))), query), brief: Duo.brief(f, { ...ctx, who }), solo: !!opts.solo,
+    space: opts.space || '', edit: !!opts.edit, title: opts.mission?.text.slice(0, 200) || '',
+    ctxSpace: $('use-ctx').checked ? Duo.ctxSpace(f) : '', query })
+}
+const now = () => new Date().toISOString()
+function push(f, ch, m) { f.chats[ch].push({ ...m, at: now() }); save(); render() }
+const usedNote = used => '📎 Gửi kèm ' + used.length + ' đoạn context: ' + used.map(u => `${u.title}#${u.n}`).join(', ')
+
+async function run(job) {
+  running = true; stopped = false; render()
+  try { await job() } finally { running = false; busy.codex = busy.claude = ''; $('status').textContent = ''; render() }
+}
+
+// Group: every round both agents answer at the same time from the same snapshot.
+async function sendGroup(f, text) {
+  push(f, 'group', { who: 'user', text })
+  const order = f.first === 'claude' ? ['claude', 'codex'] : ['codex', 'claude']
+  for (let i = 0; i < Math.min(10, Math.max(1, +$('rounds').value || 1)) && !stopped; i++) {
+    const snapshot = [...f.chats.group]
+    order.forEach(w => busy[w] = 'đang trả lời'); render()
+    let failed = false, noted = false
+    // Each reply shows as soon as it arrives; the other agent keeps its "đang trả lời" bubble.
+    // Both agents get the same chunks for the same query, so the context note is shown once per round.
+    await Promise.all(order.map(w => turn(f, w, snapshot)
+      .then(d => { busy[w] = ''; if (d.used?.length && !noted) { noted = true; push(f, 'group', { who: 'duo', text: usedNote(d.used) }) } push(f, 'group', { who: w, text: d.text }) })
+      .catch(e => { failed = true; busy[w] = ''; push(f, 'group', { who: 'error', text: NAMES[w] + ': ' + e.message }) })))
+    if (failed) break
+  }
+}
+async function sendSolo(f, who, text) {
+  push(f, who, { who: 'user', text })
+  busy[who] = 'đang trả lời'; render()
+  try {
+    const d = await turn(f, who, f.chats[who], { solo: true })
+    if (d.used?.length) push(f, who, { who: 'duo', text: usedNote(d.used) })
+    push(f, who, { who, text: d.text })
+  }
+  catch (e) { busy[who] = ''; push(f, who, { who: 'error', text: e.message }) }
+}
+// Mission: first agent does its role, then the second receives that result and does its own.
+async function assign(f, text, edit) {
+  const order = f.first === 'claude' ? ['claude', 'codex'] : ['codex', 'claude']
+  const mission = { id: Duo.id(), text, at: now(), edit, steps: order.map(who => ({ who, state: 'waiting' })) }
+  f.missions.push(mission)
+  push(f, 'group', { who: 'user', text: (edit ? '📋✎ Giao nhiệm vụ (được sửa file): ' : '📋 Giao nhiệm vụ: ') + text, mission: mission.id })
+  for (const step of mission.steps) {
+    if (stopped) break
+    const role = f.roles[step.who].split(/[:.]/)[0].trim().toLowerCase()
+    step.state = 'working'; busy[step.who] = `đang ${role}`
+    for (const s of mission.steps) if (s.state === 'waiting') busy[s.who] = 'chờ nhận việc'
+    save(); render()
+    try {
+      // Only the second agent may edit; both read the same worktree so the analysis matches the code being changed.
+      const canEdit = edit && step === mission.steps[1]
+      const d = await turn(f, step.who, f.chats.group, { mission, space: edit ? Duo.workSlug(f) : '', edit: canEdit })
+      step.state = 'done'; busy[step.who] = ''
+      if (d.used?.length && step === mission.steps[0]) push(f, 'group', { who: 'duo', text: usedNote(d.used) })
+      push(f, 'group', { who: step.who, text: d.text, mission: mission.id })
+      if (canEdit) push(f, 'group', { who: 'duo', text: d.files?.length
+        ? `✎ ${NAMES[step.who]} đã sửa ${d.files.length} file, commit trên nhánh ${d.branch}: ${d.files.join(', ')}. Bấm "Xem thay đổi" ở cột phải.`
+        : `${NAMES[step.who]} không sửa file nào.` })
+    } catch (e) {
+      step.state = 'error'; busy[step.who] = ''
+      push(f, 'group', { who: 'error', text: NAMES[step.who] + ': ' + e.message })
+      break
+    }
+  }
+  for (const s of mission.steps) if (s.state === 'waiting') s.state = 'error'
+  save()
+}
+
+function take() { const t = $('text').value.trim(); if (!t || running) return ''; $('text').value = ''; $('warn').textContent = ''; return t }
+$('f').onsubmit = e => {
+  e.preventDefault()
+  const text = take(), f = folder(); if (!text) return
+  run(() => channel === 'group' ? sendGroup(f, text) : sendSolo(f, channel, text))
+}
+$('assign').onclick = () => { const text = take(), f = folder(), edit = $('allow-edit').checked; if (text) run(() => assign(f, text, edit)) }
+$('show-diff').onclick = async () => {
+  const box = $('diff-box'), space = Duo.workSlug(folder())
+  box.replaceChildren(el('p', 'muted', 'Đang tải…'))
+  try {
+    const r = await fetch('/diff', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ space }) })
+    const d = await r.json(); if (!r.ok) throw new Error(d.error)
+    if (!d.stat.trim()) return box.replaceChildren(el('p', 'muted', 'Chưa có thay đổi nào trên ' + d.branch + '.'))
+    box.replaceChildren(el('pre', 'diff', d.stat + '\n' + d.patch),
+      el('p', 'muted', `Gộp vào nhánh đang mở: git merge ${d.branch}`),
+      el('p', 'muted', `Bỏ đi: git worktree remove "${d.dir}" rồi git branch -D ${d.branch}`))
+  } catch (e) { box.replaceChildren(el('p', 'muted', 'Không tải được diff: ' + (e.message || 'chạy node duo-server.mjs'))) }
+}
+$('stop').onclick = () => { stopped = true; $('status').textContent = 'Sẽ dừng sau lượt hiện tại…' }
+// Enter sends, Shift+Enter is a new line; isComposing keeps IME (Vietnamese) input from sending mid-word.
+$('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit() } }
+for (const b of document.querySelectorAll('[data-edit]')) b.onclick = () => {
+  const who = b.dataset.edit, f = folder()
+  const v = prompt(`Vai trò của ${NAMES[who]}, dạng "Tên vai trò: việc cần làm"`, f.roles[who])
+  if (v === null) return
+  f.roles[who] = v.trim().slice(0, 500) || Duo.DEFAULT_ROLES[who]; save(); render()
+}
+$('first').onchange = e => { folder().first = e.target.value; save(); render() }
+$('task').onchange = e => { folder().taskId = e.target.value; save(); render() }
+$('add-folder').onclick = () => {
+  const name = prompt('Tên thư mục (ví dụ: Atlas)'); if (!name?.trim()) return
+  const f = Duo.newFolder(name); store.folders.push(f); store.active = f.id; channel = 'group'; save(); render(); refreshDocs()
+}
+$('rename').onclick = () => { const f = folder(), name = prompt('Tên mới', f.name); if (name?.trim()) { f.name = name.trim().slice(0, 80); save(); render() } }
+$('delete').onclick = () => {
+  const f = folder()
+  if (store.folders.length < 2 || !confirm(`Xóa thư mục "${f.name}" cùng toàn bộ lịch sử chat và nhiệm vụ? Không thể hoàn tác.`)) return
+  store.folders = store.folders.filter(x => x !== f); store.active = store.folders[0].id; save(); render(); refreshDocs()
+}
+
+// ---- Context Bridge ----
+const ctxMsg = t => { $('ctx-msg').textContent = t }
+const redactNote = found => Object.keys(found || {}).length ? ' Đã ẩn: ' + Object.entries(found).map(([k, n]) => `${k}×${n}`).join(', ') + '.' : ''
+async function refreshDocs() {
+  try { docs = (await api('/context/list', { space: Duo.ctxSpace(folder()) })).docs } catch (e) { docs = []; ctxMsg(e.message) }
+  $('ctx-docs').replaceChildren(...(docs.length ? docs.map(d => {
+    const li = el('li'), id = 'doc-' + d.id, cb = el('input'), lab = el('label', '', d.title), del = el('button', '', 'Xóa')
+    cb.type = 'checkbox'; cb.id = id; cb.checked = d.approved; lab.htmlFor = id
+    cb.onchange = () => api('/context/approve', { space: Duo.ctxSpace(folder()), id: d.id, approved: cb.checked }).then(refreshDocs, e => ctxMsg(e.message))
+    lab.append(el('span', 'muted', ` · ${d.source} · ${(d.bytes / 1024).toFixed(1)} KB${d.redacted ? ' · đã ẩn ' + d.redacted + ' secret' : ''}`))
+    del.type = 'button'; del.setAttribute('aria-label', 'Xóa tài liệu ' + d.title)
+    del.onclick = () => confirm(`Xóa "${d.title}" khỏi context của thư mục?`) && api('/context/delete', { space: Duo.ctxSpace(folder()), id: d.id }).then(refreshDocs, e => ctxMsg(e.message))
+    li.append(cb, lab, del); return li
+  }) : [el('li', 'muted', 'Chưa có tài liệu. Tick tài liệu nào thì AI mới được dùng tài liệu đó.')]))
+}
+async function importText(name, title, source, text) {
+  try {
+    const r = await api('/context/import', { space: Duo.ctxSpace(folder()), name, title, source, text })
+    ctxMsg((r.duplicate ? `"${r.doc.title}" đã có sẵn.` : `Đã nhập "${r.doc.title}".`) + redactNote(r.found))
+    await refreshDocs()
+  } catch (e) { ctxMsg(e.message) }
+}
+function convLabel(c) { return (c.title || 'Untitled') + (c.update_time ? ' · ' + new Date(c.update_time * 1000).toISOString().slice(0, 10) : '') }
+function renderConvs() {
+  const q = $('ctx-filter').value.trim().toLowerCase()
+  const list = convs.filter(c => !q || String(c.title || '').toLowerCase().includes(q)).slice(0, 300)
+  $('ctx-conv').replaceChildren(...list.map(c => new Option(convLabel(c), c.id ?? c.conversation_id)))
+  previewConv()
+}
+function previewConv() {
+  const id = $('ctx-conv').value
+  if (!id) { $('ctx-prev').textContent = 'Không có cuộc hội thoại khớp.'; $('ctx-import').disabled = true; return }
+  try {
+    const { markdown, count } = Duo.chatgptMarkdown(Duo.chatgptSelect(convs, id)), red = Duo.redactSecrets(markdown)
+    $('ctx-prev').textContent = `${count} tin nhắn hiển thị${redactNote(red.found)}\n\n` + (red.text.length > 4000 ? red.text.slice(0, 4000) + '\n…' : red.text)
+    $('ctx-import').disabled = !count
+  } catch (e) { $('ctx-prev').textContent = e.message; $('ctx-import').disabled = true }
+}
+$('ctx-file').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = ''
+  convs = []
+  for (const file of files) {
+    if (!Duo.allowedName(file.name)) { ctxMsg(`Bỏ qua "${file.name}": chỉ nhận .md, .txt, .json và không nhận file .env, khóa, credentials hay backup.`); continue }
+    const text = await file.text()
+    if (/\.json$/i.test(file.name)) {
+      // Raw export is parsed here only; nothing is uploaded until one conversation is chosen.
+      try { convs.push(...Duo.chatgptList(JSON.parse(text))) } catch (err) { ctxMsg(`"${file.name}": ${err.message}`) }
+    } else await importText(file.name, file.name, /\.txt$/i.test(file.name) ? 'text' : 'markdown', text)
+  }
+  convs.sort((a, b) => (b.update_time || 0) - (a.update_time || 0))
+  $('ctx-pick').hidden = !convs.length
+  if (convs.length) { $('ctx-filter').value = ''; renderConvs(); ctxMsg(`Tìm thấy ${convs.length} cuộc hội thoại. Chọn đúng một cuộc để nhập.`) }
+}
+$('ctx-filter').oninput = renderConvs
+$('ctx-conv').onchange = previewConv
+$('ctx-cancel').onclick = () => { convs = []; $('ctx-pick').hidden = true }
+$('ctx-import').onclick = async () => {
+  const c = Duo.chatgptSelect(convs, $('ctx-conv').value)
+  await importText('chatgpt-' + String(c.id ?? c.conversation_id).replace(/[^A-Za-z0-9-]/g, '').slice(0, 60) + '.md', c.title || 'ChatGPT', 'chatgpt', Duo.chatgptMarkdown(c).markdown)
+  convs = []; $('ctx-pick').hidden = true
+}
+$('ctx-preview').onclick = async () => {
+  const query = $('text').value.trim() || lastUser(folder().chats[channel])
+  if (!query) return $('ctx-box').replaceChildren(el('p', 'muted', 'Gõ tin nhắn trước, rồi xem các đoạn sẽ gửi kèm.'))
+  try {
+    const { chunks } = await api('/context/preview', { space: Duo.ctxSpace(folder()), query })
+    $('ctx-box').replaceChildren(...(chunks.length ? chunks.map(c => el('pre', 'diff', `[${c.title}#${c.n}] điểm ${c.score}\n${c.text}`)) : [el('p', 'muted', 'Không có đoạn nào liên quan trong các tài liệu đã tick.')]))
+  } catch (e) { $('ctx-box').replaceChildren(el('p', 'muted', e.message)) }
+}
+// Another tab (Max Note, Vườn) changed notes or focus: refresh the linked note and timer.
+addEventListener('storage', e => { if (e.key !== KEY) renderNote() })
+setInterval(() => renderNote(), 1000)
+
+store = load()
+render()
+refreshDocs()
+</script>
+</body>
+</html>
