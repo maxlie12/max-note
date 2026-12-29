@@ -3,7 +3,7 @@
 .env.*
 !.env.example
 *.backup.json
-max-note-backup-*.json
+max-note-*backup*.json
 .DS_Store
 node_modules/
 .vercel/

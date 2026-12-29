@@ -26,6 +26,15 @@ h1,h2,h3,p{margin:0}
 .avatar.group{background-image:url("workspace/companion.svg")}
 .ch small{display:block;font-size:12px;color:#e8cfe0}
 .ch small.busy{color:#ffd394}
+.quota{color:#f5e5ef;font-size:13px;margin:2px 0 6px}
+.quota summary{cursor:pointer;padding:6px 8px;border-radius:6px;min-height:32px;list-style-position:inside}
+.quota summary:hover{background:#4a3858}
+.quota .bars{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;align-items:center;font-size:12px;color:#e8cfe0;margin:3px 0 0 14px}
+.quota progress{width:100%;height:6px}
+.quota .more{padding:4px 8px 4px 22px;color:#e8cfe0;font-size:12px}
+.quota .more p{margin:3px 0}
+.quota .more button{min-height:32px;width:auto;padding:4px 8px;margin:4px 4px 0 0;border:1px solid #ab7e99;display:inline-flex}
+.quota.hot summary{color:#ffb3b3}
 .dots::after{content:"";animation:dots 1.2s steps(4,end) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
 .busy-glow{animation:glow 1s steps(2,end) infinite}
@@ -49,6 +58,7 @@ h1,h2,h3,p{margin:0}
 .msg.claude .bubble{border-left:6px solid var(--claude)}
 .msg.codex .bubble{border-left:6px solid var(--codex)}
 .msg.error .bubble{color:var(--danger);border-color:var(--danger)}
+.older{align-self:center}
 .msg.duo .bubble{background:var(--pill-bg);color:var(--pill-text);font-size:13px}
 pre.diff{font:12px/1.4 ui-monospace,monospace;background:#2b2135;color:#f5e5ef;padding:8px;border-radius:6px;max-height:50vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.typing .bubble{color:var(--muted);font-style:italic}
@@ -66,6 +76,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* Right panel */
 .panel{display:flex;flex-direction:column;gap:12px}
 .panel h3{font-size:16px;margin:2px 0 8px}
+details.card>summary{cursor:pointer;list-style:none;position:relative;padding-right:24px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"▸";position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--muted)}
+details.card[open]>summary::after{content:"▾"}
+details.card:not([open])>summary h3{margin-bottom:0}
+.help{margin-top:8px}.help>summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
 .panel label{display:block;font-size:13px;font-weight:600;margin-top:8px}
 .role-card{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px;border:2px solid var(--line);border-radius:8px;background:var(--field-bg)}
 .role-card.codex{border-left:6px solid var(--codex)}.role-card.claude{border-left:6px solid var(--claude)}
@@ -102,6 +118,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button type="button" class="add" id="add-folder">＋ Thư mục mới</button>
     <span class="kicker">Kênh</span>
     <div id="channels"></div>
+    <span class="kicker" id="usage-title">Gói AI</span>
+    <div id="usage" aria-labelledby="usage-title"></div>
     <div class="nav-landscape" aria-hidden="true"></div>
   </nav>
 
@@ -124,35 +142,56 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <button type="button" id="stop" disabled>Dừng</button>
       <span id="status" role="status"></span>
       <p id="warn" role="alert"></p>
-      <p class="muted" style="flex-basis:100%">Nội dung, vai trò và ghi chú đang gắn sẽ được gửi tới Claude và ChatGPT qua CLI trên máy. Lịch sử chỉ lưu trong trình duyệt này.</p>
+      <p class="muted" style="flex-basis:100%">Nội dung, vai trò và ghi chú đang gắn sẽ được gửi tới Claude và ChatGPT qua CLI trên máy. Phần Đã chốt cũng được gửi kèm. Lịch sử lưu thành file trên máy này: <code id="store-dir">…</code></p>
     </form>
   </main>
 
   <aside class="panel" aria-label="Thông tin nhóm">
-    <section class="card">
-      <span class="kicker">01 / Đội</span><h3>Vai trò trong thư mục</h3>
+    <details class="card" open>
+      <summary><span class="kicker">01 / Đội</span><h3>Vai trò trong thư mục</h3></summary>
       <div class="role-card codex"><span class="avatar codex" aria-hidden="true"></span><div class="grow"><strong>ChatGPT</strong><span class="role-tag" id="tag-codex"></span><p id="desc-codex"></p></div><button type="button" data-edit="codex" aria-label="Sửa vai trò ChatGPT">✎ Sửa</button></div>
       <div class="role-card claude"><span class="avatar claude" aria-hidden="true"></span><div class="grow"><strong>Claude</strong><span class="role-tag" id="tag-claude"></span><p id="desc-claude"></p></div><button type="button" data-edit="claude" aria-label="Sửa vai trò Claude">✎ Sửa</button></div>
       <label for="first">Giao nhiệm vụ: ai làm trước</label>
       <select id="first"><option value="codex">ChatGPT → Claude</option><option value="claude">Claude → ChatGPT</option></select>
-    </section>
-    <section class="card">
-      <span class="kicker">02 / Ghi chú</span><h3>Liên kết Max Note</h3>
+    </details>
+    <details class="card" open>
+      <summary><span class="kicker">03 / Nhiệm vụ</span><h3>Đã giao trong thư mục</h3></summary>
+      <ul id="missions"></ul>
+    </details>
+    <details class="card" open>
+      <summary><span class="kicker">★ / Đã chốt</span><h3>Ghi nhớ của thư mục</h3></summary>
+      <p class="muted">Luôn gửi kèm mỗi lượt, nên hai AI không quên quyết định cũ dù chat dài. AI chỉ đề xuất, bạn duyệt rồi mới lưu.</p>
+      <p id="mem-view" class="note" style="white-space:pre-wrap"></p>
+      <div id="mem-editor" hidden>
+        <label for="mem-edit">Đã chốt (tối đa 4000 ký tự)</label>
+        <textarea id="mem-edit" maxlength="4000" style="width:100%;min-height:180px;font-size:13px"></textarea>
+        <button type="button" class="primary" id="mem-save">Lưu</button>
+        <button type="button" id="mem-cancel">Hủy</button>
+      </div>
+      <div id="mem-tools">
+        <button type="button" id="mem-open">✎ Sửa</button>
+        <button type="button" id="mem-sum">🧠 Tóm tắt chat mới vào đây</button>
+      </div>
+      <p id="mem-msg" class="muted" role="status"></p>
+    </details>
+    <details class="card">
+      <summary><span class="kicker">02 / Ghi chú</span><h3>Liên kết Max Note</h3></summary>
       <label for="task">Việc đang làm của thư mục</label>
       <select id="task"></select>
       <div id="note" class="note"></div>
       <p id="focus" class="focus-line" role="status"></p>
       <p class="muted">Đọc từ Max Note và Vườn tập trung trên trình duyệt này, không sửa task. <a href="garden.html">Bắt đầu focus ↗</a></p>
-    </section>
-    <section class="card">
-      <span class="kicker">04 / Code</span><h3>Thay đổi của AI</h3>
-      <p class="muted">Khi tick "Cho phép sửa file", AI làm sau sửa trong một worktree riêng trên nhánh <code id="branch"></code>, tạo từ commit gần nhất. Repo bạn đang mở không bị đụng tới.</p>
+    </details>
+    <details class="card">
+      <summary><span class="kicker">04 / Code</span><h3>Thay đổi của AI</h3></summary>
       <button type="button" id="show-diff">Xem thay đổi</button>
       <div id="diff-box"></div>
-    </section>
-    <section class="card">
-      <span class="kicker">05 / Context Bridge</span><h3>Tài liệu của thư mục</h3>
-      <p class="muted">Nhập Markdown, TXT hoặc <code>conversations.json</code> trong file export của ChatGPT (giải nén ZIP trước). File export gốc chỉ được đọc trong trình duyệt; chỉ cuộc hội thoại bạn chọn mới được lưu, vào thư mục <code>../max-note-duo-context</code> nằm ngoài repo, sau khi đã ẩn secret. Mỗi lượt chỉ gửi vài đoạn liên quan trong các tài liệu được tick, cho cả Claude lẫn ChatGPT.</p>
+      <details class="help"><summary>AI sửa file ở đâu?</summary>
+        <p class="muted">Khi tick "Cho phép sửa file", AI làm sau sửa trong một worktree riêng trên nhánh <code id="branch"></code>, tạo từ commit gần nhất. Repo bạn đang mở không bị đụng tới.</p>
+      </details>
+    </details>
+    <details class="card">
+      <summary><span class="kicker">05 / Context Bridge</span><h3>Tài liệu của thư mục</h3></summary>
       <label for="ctx-file">Nhập file</label>
       <input type="file" id="ctx-file" accept=".md,.markdown,.txt,.json" multiple style="width:100%">
       <div id="ctx-pick" hidden>
@@ -169,11 +208,38 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <button type="button" id="ctx-preview">Xem trước đoạn sẽ gửi</button>
       <div id="ctx-box"></div>
       <p id="ctx-msg" class="muted" role="status"></p>
-    </section>
-    <section class="card">
-      <span class="kicker">03 / Nhiệm vụ</span><h3>Đã giao trong thư mục</h3>
-      <ul id="missions"></ul>
-    </section>
+      <details class="help"><summary>Nhập được gì, lưu ở đâu?</summary>
+        <p class="muted">Nhập Markdown, TXT hoặc <code>conversations.json</code> trong file export của ChatGPT (giải nén ZIP trước). File export gốc chỉ được đọc trong trình duyệt; chỉ cuộc hội thoại bạn chọn mới được lưu, vào thư mục <code>../max-note-duo-context</code> nằm ngoài repo, sau khi đã ẩn secret. Mỗi lượt chỉ gửi vài đoạn liên quan trong các tài liệu được tick, cho cả Claude lẫn ChatGPT.</p>
+      </details>
+    </details>
+    <details class="card" id="rs-card">
+      <summary><span class="kicker">07 / Nghiên cứu tự động</span><h3>Research Mode (tối đa 8 giờ, 30 vòng)</h3></summary>
+      <div id="rs-form">
+        <label for="rs-goal">Mục tiêu nghiên cứu</label>
+        <textarea id="rs-goal" style="min-height:90px" placeholder="Ví dụ: P15 — xác minh Digital Twin P14 và rủi ro lấy nét Gate A…"></textarea>
+        <label for="rs-first">Ai làm vòng đầu</label>
+        <select id="rs-first"><option value="codex">ChatGPT (Codex)</option><option value="claude">Claude</option></select>
+        <label><input type="checkbox" id="rs-ctx" checked> Dùng tài liệu Context Bridge của thư mục này</label>
+        <details class="help"><summary>Tùy chọn nâng cao (giờ, vòng, kiểm thử, ngân sách)</summary>
+          <label>Giờ tối đa <input id="rs-hours" type="number" min="0.25" max="8" step="0.25" value="8" style="width:5em"></label>
+          <label>Số vòng bàn giao <input id="rs-rounds" type="number" min="1" max="30" value="30" style="width:5em"></label>
+          <label for="rs-source">Bộ nghiên cứu chép vào worktree</label>
+          <input id="rs-source" value="Atlas-Duo-Handoff" style="width:100%">
+          <fieldset style="border:1px dashed var(--input-line);border-radius:6px;margin-top:8px"><legend class="muted">Kiểm thử tự động sau mỗi vòng</legend><div id="rs-tests"></div></fieldset>
+          <label>Ngân sách token/phiên ChatGPT <input id="rs-b-codex" type="number" min="10000" step="100000" value="10000000" style="width:9em"></label>
+          <label>Ngân sách token/phiên Claude <input id="rs-b-claude" type="number" min="10000" step="100000" value="10000000" style="width:9em"></label>
+        </details>
+        <button type="button" class="mission" id="rs-start">🌙 Bắt đầu phiên nghiên cứu</button>
+      </div>
+      <div id="rs-status" class="note" aria-live="polite"></div>
+      <button type="button" id="rs-stop" hidden>Dừng sau lượt hiện tại</button>
+      <button type="button" id="rs-resume" hidden>Tiếp tục từ checkpoint</button>
+      <button type="button" id="rs-report-btn" hidden>Xem báo cáo buổi sáng</button>
+      <pre id="rs-report" class="diff" hidden></pre>
+      <details class="help"><summary>Research Mode làm gì và không làm gì?</summary>
+        <p class="muted">Chạy trong worktree riêng <code>duo/research-…</code>, commit mỗi vòng làm checkpoint, chạy các kiểm thử cố định, đỏ 2 vòng thì quay về checkpoint xanh. Không merge, push, deploy, mua linh kiện hay đổi quyền. Cần để <code>node duo-server.mjs</code> chạy; trong lúc chạy Duo giữ Windows không ngủ (màn hình vẫn tắt được). Mỗi vòng ghi một tin vào kênh chung. Task Max Note đã gắn với thư mục chuyển "Đang làm", ô "Bước tiếp" theo bàn giao mới nhất, và "Bị chặn" nếu AI báo BLOCKED; không bao giờ tự đánh dấu xong. Lần đầu tự sửa task, trang tải về bản sao lưu Max Note. Bấm Bắt đầu sẽ chuyển sang Vườn tập trung để theo dõi.</p>
+      </details>
+    </details>
   </aside>
 </div>
 <script src="logic.js"></script>
@@ -182,21 +248,40 @@ button:disabled{opacity:.5;cursor:not-allowed}
 const { KEY, AGENTS, NAMES } = Duo, N = window.MaxNote
 const $ = id => document.getElementById(id)
 let store, channel = 'group', running = false, stopped = false, docs = [], convs = []
+const PAGE = 200 // only the newest messages are drawn; older ones load on demand so long threads stay light
+let shown = PAGE, keepScroll = false
 const busy = { codex: '', claude: '' } // '' = rảnh, otherwise the status text shown in the sidebar
 
-function load() {
+// History lives in files on this machine via duo-server (no 5 MB localStorage ceiling).
+let ready = false, rev = 0
+const warn = t => { $('warn').textContent = t }
+async function load() {
+  let r
+  try { r = await api('/store/load', {}) } catch (e) { warn('Không tải được lịch sử: ' + e.message + ' Thay đổi sẽ không được lưu.'); return Duo.fresh() }
+  $('store-dir').textContent = r.dir
+  ready = true
+  return r.store || migrate()
+}
+// One-time move from localStorage: download a JSON backup first, copy everything to the server, keep the old key untouched.
+async function migrate() {
   const raw = localStorage.getItem(KEY)
-  if (raw === null) return Duo.fresh()
-  try { return Duo.normalize(raw) } catch {
-    try { localStorage.setItem(KEY + '-broken', raw) } catch {}
-    $('warn').textContent = 'Dữ liệu AI Duo cũ bị hỏng, đã cất bản gốc vào ' + KEY + '-broken và bắt đầu mới.'
-    return Duo.fresh()
-  }
+  let old = null
+  if (raw !== null) try { old = Duo.normalize(raw) } catch { warn('Dữ liệu cũ trong trình duyệt bị hỏng, không chuyển; bản gốc vẫn nằm ở localStorage ' + KEY + '.') }
+  // Don't write an empty store: a blank browser (another profile, a headless test) would otherwise hide the real history in a browser that has not migrated yet.
+  if (!old) return Duo.fresh()
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
+  a.download = 'max-note-duo-backup-' + now().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+  for (const f of old.folders) for (const c of ['group', ...AGENTS])
+    for (let i = 0; i < f.chats[c].length; i += 200) await api('/store/append', { folder: f.id, channel: c, msgs: f.chats[c].slice(i, i + 200) })
+  store = old; await saveNow()
+  warn(`Đã chuyển lịch sử từ trình duyệt sang file trên máy và tải về bản sao lưu ${a.download}. Bản cũ vẫn còn trong trình duyệt.`)
+  return old
 }
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(store)) }
-  catch { $('warn').textContent = 'Không lưu được lịch sử (bộ nhớ trình duyệt đầy?). Tin nhắn mới chỉ còn trong tab này.' }
-}
+const meta = () => ({ ...store, folders: store.folders.map(f => ({ ...f, chats: {} })) })
+// rev keeps a late-arriving older save from overwriting a newer one on the server.
+const saveNow = () => api('/store/meta', { store: meta(), rev: rev = Math.max(rev + 1, Date.now()) })
+function save() { if (ready) saveNow().catch(e => warn('Không lưu được thư mục/nhiệm vụ: ' + e.message)) }
+function persist(f, ch, m) { if (ready) api('/store/append', { folder: f.id, channel: ch, msgs: [m] }).catch(e => warn('Không lưu được tin nhắn: ' + e.message + ' Tin này chỉ còn trong tab.')) }
 const folder = () => store.folders.find(f => f.id === store.active)
 const notes = () => N.load(localStorage.getItem('max-note-mvp-v1')).tasks
 const linkedTask = f => notes().find(t => t.id === f.taskId) || null
@@ -228,7 +313,7 @@ function render() {
   const f = folder()
   $('folders').replaceChildren(...store.folders.map(x => {
     const b = el('button', '', '📁 ' + x.name); b.type = 'button'
-    b.setAttribute('aria-current', x.id === f.id); b.onclick = () => { store.active = x.id; save(); render(); refreshDocs() }; return b
+    b.setAttribute('aria-current', x.id === f.id); b.onclick = () => { store.active = x.id; shown = PAGE; save(); render(); refreshDocs() }; return b
   }))
   $('channels').replaceChildren(...['group', ...AGENTS].map(c => {
     const b = el('button', 'ch'); b.type = 'button'; b.setAttribute('aria-current', c === channel)
@@ -236,7 +321,7 @@ function render() {
     const working = c === 'group' ? !!(busy.codex || busy.claude) : !!busy[c]
     const av = el('span', 'avatar ' + c + (working ? ' busy-glow' : '')); av.setAttribute('aria-hidden', 'true')
     const label = el('span', '', c === 'group' ? 'Cả nhóm' : NAMES[c]), small = el('small', working ? 'busy dots' : '', st)
-    label.append(small); b.append(av, label); b.onclick = () => { channel = c; render() }; return b
+    label.append(small); b.append(av, label); b.onclick = () => { channel = c; shown = PAGE; render() }; return b
   }))
   $('room-kicker').textContent = channel === 'group' ? 'Kênh chung · cả hai cùng trả lời' : 'Chat riêng với ' + NAMES[channel]
   $('room-title').textContent = f.name
@@ -245,18 +330,25 @@ function render() {
   $('group-tools').style.display = channel === 'group' ? 'contents' : 'none'
   $('send').textContent = channel === 'group' ? 'Gửi cả nhóm' : 'Gửi cho ' + NAMES[channel]
   $('text').placeholder = channel === 'group' ? 'Nhắn cho cả nhóm, hoặc viết nhiệm vụ rồi bấm Giao nhiệm vụ… (Enter để gửi, Shift+Enter xuống dòng)' : 'Nhắn riêng cho ' + NAMES[channel] + '… (Enter để gửi, Shift+Enter xuống dòng)'
-  for (const x of ['send', 'assign', 'allow-edit']) $(x).disabled = running
+  for (const x of ['send', 'assign', 'allow-edit', 'mem-sum']) $(x).disabled = running
   $('stop').disabled = !running
   $('delete').disabled = running || store.folders.length < 2
 
-  const log = f.chats[channel].map(bubble)
+  const all = f.chats[channel], from = Math.max(0, all.length - shown)
+  const log = all.slice(from).map(bubble)
+  if (from) {
+    const more = el('button', 'older', `Xem ${Math.min(PAGE, from)} tin cũ hơn (còn ${from} tin chưa hiện)`); more.type = 'button'
+    more.onclick = () => { shown += PAGE; keepScroll = true; render() }
+    log.unshift(more)
+  }
   for (const who of AGENTS) if (busy[who] && (channel === 'group' || channel === who)) {
     const t = bubble({ who, text: busy[who] }); t.classList.add('typing'); t.querySelector('.bubble').classList.add('dots'); log.push(t)
   }
   $('log').replaceChildren(...(log.length ? log : [el('p', 'empty', channel === 'group'
     ? 'Nhắn ở đây thì cả ChatGPT và Claude cùng trả lời. Viết nhiệm vụ rồi bấm "Giao nhiệm vụ" để mỗi bên làm đúng vai trò của mình.'
     : 'Chat riêng với ' + NAMES[channel] + '. Bên kia không thấy cuộc trò chuyện này.')]))
-  $('log').scrollTop = $('log').scrollHeight
+  if (keepScroll) { $('log').scrollTop = 0; keepScroll = false } else $('log').scrollTop = $('log').scrollHeight
+  renderMemory(f)
 
   for (const who of AGENTS) {
     const [tag, ...rest] = f.roles[who].split(':')
@@ -288,7 +380,8 @@ async function api(path, body) {
   try { r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) }
   catch { throw new Error('Không kết nối được server. Chạy "node duo-server.mjs" rồi mở http://127.0.0.1:8787/duo.html') }
   const data = await r.json().catch(() => ({ error: 'AI Duo chỉ chạy qua node duo-server.mjs trên máy, không chạy trên bản Vercel.' }))
-  if (!r.ok) throw new Error(data.error)
+  if (!r.ok) throw Object.assign(new Error(data.error), { code: data.code })
+  if (path === '/turn' || path.startsWith('/usage/')) setTimeout(refreshUsage, 300)
   return data
 }
 const lastUser = t => [...t].reverse().find(m => m.who === 'user')?.text || ''
@@ -301,7 +394,7 @@ async function turn(f, who, transcript, opts = {}) {
     ctxSpace: $('use-ctx').checked ? Duo.ctxSpace(f) : '', query })
 }
 const now = () => new Date().toISOString()
-function push(f, ch, m) { f.chats[ch].push({ ...m, at: now() }); save(); render() }
+function push(f, ch, m) { const x = { ...m, at: now() }; f.chats[ch].push(x); persist(f, ch, x); save(); render() }
 const usedNote = used => '📎 Gửi kèm ' + used.length + ' đoạn context: ' + used.map(u => `${u.title}#${u.n}`).join(', ')
 
 async function run(job) {
@@ -349,16 +442,25 @@ async function assign(f, text, edit) {
     save(); render()
     try {
       // Only the second agent may edit; both read the same worktree so the analysis matches the code being changed.
-      const canEdit = edit && step === mission.steps[1]
-      const d = await turn(f, step.who, f.chats.group, { mission, space: edit ? Duo.workSlug(f) : '', edit: canEdit })
-      step.state = 'done'; busy[step.who] = ''
+      const canEdit = edit && step === mission.steps[1], opts = { mission, space: edit ? Duo.workSlug(f) : '', edit: canEdit }
+      let who = step.who, d
+      try { d = await turn(f, who, f.chats.group, opts) }
+      catch (e) {
+        // Failover: the agent is out of quota, so the other one does this step in its role instead of blocking the mission.
+        if (e.code !== 'quota') throw e
+        const alt = AGENTS.find(a => a !== who)
+        busy[who] = ''; push(f, 'group', { who: 'duo', text: `⚠ ${NAMES[who]} hết quota (${e.message.slice(0, 120)}). ${NAMES[alt]} làm thay bước này.` })
+        busy[alt] = 'đang làm thay'; render()
+        d = await turn(f, alt, f.chats.group, { ...opts, as: who }); who = alt
+      }
+      step.state = 'done'; busy[step.who] = busy[who] = ''
       if (d.used?.length && step === mission.steps[0]) push(f, 'group', { who: 'duo', text: usedNote(d.used) })
-      push(f, 'group', { who: step.who, text: d.text, mission: mission.id })
+      push(f, 'group', { who, text: d.text, mission: mission.id })
       if (canEdit) push(f, 'group', { who: 'duo', text: d.files?.length
-        ? `✎ ${NAMES[step.who]} đã sửa ${d.files.length} file, commit trên nhánh ${d.branch}: ${d.files.join(', ')}. Bấm "Xem thay đổi" ở cột phải.`
-        : `${NAMES[step.who]} không sửa file nào.` })
+        ? `✎ ${NAMES[who]} đã sửa ${d.files.length} file, commit trên nhánh ${d.branch}: ${d.files.join(', ')}. Bấm "Xem thay đổi" ở cột phải.`
+        : `${NAMES[who]} không sửa file nào.` })
     } catch (e) {
-      step.state = 'error'; busy[step.who] = ''
+      step.state = 'error'; busy.codex = busy.claude = ''
       push(f, 'group', { who: 'error', text: NAMES[step.who] + ': ' + e.message })
       break
     }
@@ -399,14 +501,55 @@ $('first').onchange = e => { folder().first = e.target.value; save(); render() }
 $('task').onchange = e => { folder().taskId = e.target.value; save(); render() }
 $('add-folder').onclick = () => {
   const name = prompt('Tên thư mục (ví dụ: Atlas)'); if (!name?.trim()) return
-  const f = Duo.newFolder(name); store.folders.push(f); store.active = f.id; channel = 'group'; save(); render(); refreshDocs()
+  const f = Duo.newFolder(name); store.folders.push(f); store.active = f.id; channel = 'group'; shown = PAGE; save(); render(); refreshDocs()
 }
 $('rename').onclick = () => { const f = folder(), name = prompt('Tên mới', f.name); if (name?.trim()) { f.name = name.trim().slice(0, 80); save(); render() } }
 $('delete').onclick = () => {
   const f = folder()
   if (store.folders.length < 2 || !confirm(`Xóa thư mục "${f.name}" cùng toàn bộ lịch sử chat và nhiệm vụ? Không thể hoàn tác.`)) return
-  store.folders = store.folders.filter(x => x !== f); store.active = store.folders[0].id; save(); render(); refreshDocs()
+  store.folders = store.folders.filter(x => x !== f); store.active = store.folders[0].id; save()
+  if (ready) api('/store/delete', { folder: f.id }).catch(e => warn('Không xóa được file lịch sử: ' + e.message))
+  render(); refreshDocs()
 }
+
+// ---- Đã chốt (folder memory) ----
+let memPendingAt = null // group length covered by an AI summary that waits for the user's approval
+const memMsg = t => { $('mem-msg').textContent = t; delete $('mem-msg').dataset.auto }
+function renderMemory(f) {
+  $('mem-view').textContent = f.memory || 'Chưa có. Ghi các quyết định, việc đã xong, câu hỏi còn mở… hoặc bấm Tóm tắt.'
+  const fresh = f.chats.group.length - Math.min(f.memoryAt, f.chats.group.length)
+  if (!$('mem-msg').textContent || $('mem-msg').dataset.auto) {
+    $('mem-msg').textContent = fresh ? `${fresh} tin nhắn ở kênh chung chưa được tóm tắt.` : 'Đã tóm tắt hết kênh chung.'; $('mem-msg').dataset.auto = 1
+  }
+}
+function openMemory(text) { $('mem-edit').value = text; $('mem-editor').hidden = false; $('mem-tools').hidden = true; $('mem-edit').focus() }
+function closeMemory() { $('mem-editor').hidden = true; $('mem-tools').hidden = false; memPendingAt = null }
+$('mem-open').onclick = () => openMemory(folder().memory)
+$('mem-cancel').onclick = () => { closeMemory(); memMsg('Đã hủy, giữ nguyên phần Đã chốt.') }
+$('mem-save').onclick = () => {
+  const f = folder(); f.memory = $('mem-edit').value.trim().slice(0, Duo.MEMORY_MAX)
+  if (memPendingAt !== null) f.memoryAt = memPendingAt
+  closeMemory(); $('mem-msg').textContent = ''; save(); render()
+}
+$('mem-sum').onclick = () => run(async () => {
+  const f = folder(), upTo = f.chats.group.length
+  const fresh = f.chats.group.slice(f.memoryAt).filter(m => m.who !== 'duo' && m.who !== 'error').slice(-80)
+  if (!fresh.length) return memMsg('Không có tin nhắn mới ở kênh chung để tóm tắt.')
+  // Sends exactly the new messages (each cut to 2000 chars), not pickHistory's selection: a summary must see all of them.
+  const transcript = [...fresh.map(m => ({ who: m.who, text: m.text.length > 2000 ? m.text.slice(0, 2000) + '…' : m.text })), { who: 'user', text:
+    `Cập nhật phần ĐÃ CHỐT của thư mục "${f.name}" từ các tin nhắn trên.\nĐÃ CHỐT hiện tại:\n${f.memory || '(trống)'}\n\n` +
+    'Viết lại toàn bộ thành gạch đầu dòng, tối đa 3000 ký tự, theo 4 mục: Quyết định · Đã xong · Đang làm · Câu hỏi mở. ' +
+    'Chỉ ghi điều có thật trong chat hoặc ĐÃ CHỐT hiện tại; quyết định mới thay quyết định cũ; không suy đoán, không thêm lời dẫn.' }]
+  for (const who of [f.first, AGENTS.find(a => a !== f.first)]) {
+    busy[who] = 'đang tóm tắt'; render()
+    try {
+      const d = await api('/turn', { who, transcript, brief: Duo.brief({ ...f, memory: '' }), solo: true })
+      busy[who] = ''; openMemory(d.text.slice(0, Duo.MEMORY_MAX)); memPendingAt = upTo
+      return memMsg(`${NAMES[who]} đề xuất bản tóm tắt ${fresh.length} tin. Đọc, sửa nếu sai, rồi bấm Lưu.`)
+    } catch (e) { busy[who] = ''; if (e.code !== 'quota') return memMsg('Không tóm tắt được: ' + e.message) }
+  }
+  memMsg('Cả hai AI đều đang hết quota.')
+})
 
 // ---- Context Bridge ----
 const ctxMsg = t => { $('ctx-msg').textContent = t }
@@ -478,12 +621,131 @@ $('ctx-preview').onclick = async () => {
   } catch (e) { $('ctx-box').replaceChildren(el('p', 'muted', e.message)) }
 }
 // Another tab (Max Note, Vườn) changed notes or focus: refresh the linked note and timer.
-addEventListener('storage', e => { if (e.key !== KEY) renderNote() })
-setInterval(() => renderNote(), 1000)
+addEventListener('storage', e => { if (store && e.key !== KEY) renderNote() })
+setInterval(() => store && renderNote(), 1000)
 
-store = load()
-render()
-refreshDocs()
+// ---- Quota & usage ----
+const fmt = n => (n || 0).toLocaleString('vi-VN')
+const openUsage = {} // keeps a box open across the 10 s refresh
+async function refreshUsage() {
+  let u
+  try { u = await api('/usage', {}) } catch (e) { $('usage').replaceChildren(el('p', 'muted', e.message)); return }
+  const WIN = { five_hour: '5h', seven_day: '7d' }, LONG = { five_hour: '5 giờ', seven_day: '7 ngày' }
+  const when = ms => new Date(ms).toLocaleString('vi-VN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+  $('usage').replaceChildren(...AGENTS.map(w => {
+    const t = u.today[w] || {}, q = u.quotaAt[w], rep = u.reported[w], why = u.blocked[w]
+    const lim = u.limits?.[w], wins = Object.entries(lim?.windows || {})
+    const box = el('details', 'quota ' + w + (why ? ' hot' : '')), sum = el('summary'), more = el('div', 'more')
+    // Collapsed: name, pause state, one thin bar per plan window (account-wide numbers as the CLI reported them).
+    sum.append(NAMES[w] + (why ? ' · ⛔ tạm dừng' : ''))
+    const bars = el('div', 'bars')
+    for (const [k, x] of wins) {
+      const bar = el('progress'); bar.max = 100; bar.value = Math.min(100, x.pct)
+      bar.style.accentColor = x.pct >= u.stopPct ? '#ff8a8a' : x.pct >= 60 ? '#ffd394' : 'var(--codex)'
+      bar.setAttribute('aria-label', `${NAMES[w]} gói ${LONG[k] || k}: đã dùng ${x.pct}%`)
+      bars.append(el('span', '', `${WIN[k] || k} ${x.pct}%`), bar)
+    }
+    if (!wins.length) bars.append(el('span', '', rep ? `bạn nhập ${rep.usedPct}%` : 'chưa có số'))
+    sum.append(bars)
+    // Expanded: resets, reading age, Duo's own tokens, actions.
+    for (const [k, x] of wins) if (x.resetsAt) more.append(el('p', '', `${LONG[k] || k}: reset ${when(x.resetsAt)}`))
+    if (lim) {
+      const age = Math.round((u.now - lim.at) / 60e3)
+      more.append(el('p', '', `Đọc ${age < 1 ? 'vừa xong' : age + ' phút trước'}${lim.plan ? ' · gói ' + lim.plan : ''}${w === 'claude' ? ' · cập nhật sau mỗi lượt Claude' : ''}`))
+    }
+    more.append(el('p', '', `Duo dùng hôm nay: ${fmt(t.turns)} lượt · ${fmt((t.in || 0) + (t.out || 0))} token`))
+    if (q) more.append(el('p', '', 'Lỗi CLI: ' + q.msg.slice(0, 140)))
+    if (why === 'limit') more.append(el('p', '', 'Tự mở lại sau giờ reset hoặc khi số mới dưới ngưỡng.'))
+    if (w === 'codex') {
+      const ref = el('button', '', 'Làm mới'); ref.type = 'button'; ref.setAttribute('aria-label', 'Đọc lại giới hạn gói ChatGPT')
+      ref.onclick = async () => { ref.disabled = true; try { await api('/usage/refresh', { who: w }) } catch (e) { alert(e.message) } ref.disabled = false }
+      more.append(ref)
+    }
+    if (!lim) {
+      const set = el('button', '', 'Nhập % gói'); set.type = 'button'; set.setAttribute('aria-label', `Nhập phần trăm gói đã dùng của ${NAMES[w]}`)
+      set.onclick = async () => {
+        const v = prompt(`${NAMES[w]}: đã dùng bao nhiêu % gói? (xem ${w === 'claude' ? '/usage trong Claude Code' : '/status trong Codex'}; để trống để xóa)`, rep?.usedPct ?? '')
+        if (v === null) return
+        const pct = v.trim() === '' ? null : Number(v)
+        if (pct !== null && !(pct >= 0 && pct <= 100)) return alert('Nhập số từ 0 đến 100.')
+        try { await api('/usage/report', { who: w, usedPct: pct }) } catch (e) { alert(e.message) }
+      }
+      more.append(set)
+    }
+    if (why === 'quota' || why === 'reported') {
+      const clr = el('button', '', 'Đã có quota lại'); clr.type = 'button'
+      clr.onclick = () => confirm(`Bạn đã kiểm tra ${NAMES[w]} còn quota? Duo sẽ cho ${NAMES[w]} chạy lại.`) && api('/usage/clear', { who: w }).catch(e => alert(e.message))
+      more.append(clr)
+    }
+    box.open = !!openUsage[w]; box.ontoggle = () => { openUsage[w] = box.open }
+    box.append(sum, more); return box
+  }))
+}
+
+// ---- Autonomous research ----
+let rsRun = null
+api('/research/presets', {}).then(({ presets }) => {
+  $('rs-tests').replaceChildren(...Object.entries(presets).map(([k, label]) => {
+    const l = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.value = k; cb.checked = k === 'atlas-twin' || k === 'atlas-gate'
+    l.append(cb, ' ' + label); return l
+  }))
+}).catch(() => {})
+const REASON = { done: 'hai agent cùng báo DONE', rounds: 'hết số vòng', timeout: 'hết giờ', quota: 'cả hai hết quota/ngân sách', blocked: 'agent cần bạn quyết định', stopped: 'bạn đã dừng', errors: 'lỗi liên tiếp', error: 'lỗi hệ thống' }
+async function refreshResearch() {
+  let s
+  try { s = await api('/research/status', {}) } catch { return }
+  const r = rsRun = s.run
+  syncResearch(r)
+  $('rs-start').disabled = s.running
+  $('rs-form').hidden = s.running
+  if (s.running) $('rs-card').open = true // a live run should never hide inside a collapsed card
+  $('rs-stop').hidden = !s.running
+  $('rs-resume').hidden = !(r && !s.running && (r.status === 'interrupted' || ['quota', 'stopped', 'errors'].includes(r.reason)))
+  $('rs-report-btn').hidden = !(r && r.status === 'finished')
+  if (!r) return $('rs-status').replaceChildren(el('span', 'muted', 'Chưa có phiên nghiên cứu nào.'))
+  const mins = Math.round(r.activeMs / 60e3)
+  const lines = [
+    `${r.id} · ${r.status === 'running' ? '🟢 đang chạy' : r.status === 'interrupted' ? '🟠 bị gián đoạn' : '⚪ kết thúc: ' + (REASON[r.reason] || r.reason)}`,
+    `Vòng ${r.round}/${r.rounds} · nhánh ${r.branch}${r.status === 'finished' ? ` · chạy ${mins} phút` : ''}`,
+    ...AGENTS.map(w => `${NAMES[w]}: ${fmt(r.usage[w].in + r.usage[w].out)} / ${fmt(r.budgets[w])} token${r.paused[w] ? ' · tạm dừng: ' + r.paused[w] : ''}`),
+    `Kiểm thử: ${r.tests || '—'}`,
+    r.last ? `Vòng ${r.last.n} (${NAMES[r.last.who]}${r.last.standIn ? ' thay ' + NAMES[r.last.standIn] : ''}): ${r.last.status} · tiếp: ${r.last.next || '—'}` : '',
+    ...r.events.slice(-3).map(e => `• ${e.at.slice(11, 16)} ${e.text}`)
+  ].filter(Boolean)
+  $('rs-status').replaceChildren(...lines.map(t => el('div', '', t)))
+}
+// Mirrors the run onto the linked Max Note task, and reloads chats when a round note has landed in the group channel.
+let rsSeen = ''
+function syncResearch(r) {
+  try { if (Duo.syncNote(r, { N, storage: localStorage, backup: raw => Duo.saveFile('max-note-backup-truoc-duo-' + now().slice(0, 10) + '.json', raw) }) && store) render() }
+  catch (e) { warn('Không cập nhật được ghi chú Max Note: ' + e.message) }
+  const mark = r ? r.id + ':' + r.round + ':' + r.status : ''
+  if (rsSeen && mark !== rsSeen && !running && store && r?.folder) api('/store/load', {}).then(({ store: fresh }) => {
+    const src = fresh?.folders.find(x => x.id === r.folder), dst = store.folders.find(x => x.id === r.folder)
+    if (src && dst) { dst.chats = src.chats; render() }
+  }).catch(() => {})
+  rsSeen = mark
+}
+$('rs-start').onclick = async () => {
+  const goal = $('rs-goal').value.trim()
+  if (!goal) return alert('Nhập mục tiêu nghiên cứu trước.')
+  const config = { goal, hours: +$('rs-hours').value, rounds: Math.round(+$('rs-rounds').value), first: $('rs-first').value, source: $('rs-source').value.trim(),
+    tests: [...document.querySelectorAll('#rs-tests input:checked')].map(c => c.value), budgets: { codex: Math.round(+$('rs-b-codex').value), claude: Math.round(+$('rs-b-claude').value) },
+    ctxSpace: $('rs-ctx').checked ? Duo.ctxSpace(folder()) : '', folder: folder().id, taskId: folder().taskId || '' }
+  if (!confirm(`Chạy nghiên cứu tự động tối đa ${config.hours} giờ / ${config.rounds} vòng? Hai AI sẽ đọc repo, sửa file trong worktree riêng và tiêu quota của bạn khi bạn không theo dõi.`)) return
+  try { await api('/research/start', config) } catch (e) { return alert(e.message) }
+  location.href = 'garden.html?ai=1' // the focus page shows the run and keeps syncing the task; Duo stays one click away
+}
+$('rs-stop').onclick = () => api('/research/stop', {}).then(refreshResearch, e => alert(e.message))
+$('rs-resume').onclick = () => rsRun && confirm('Tiếp tục phiên từ checkpoint cuối? Phần dở dang của vòng bị gián đoạn sẽ bị bỏ.') && api('/research/resume', { id: rsRun.id }).then(refreshResearch, e => alert(e.message))
+$('rs-report-btn').onclick = async () => {
+  try { const { text } = await api('/research/report', { id: rsRun.id }); $('rs-report').textContent = text; $('rs-report').hidden = false } catch (e) { alert(e.message) }
+}
+setInterval(() => { refreshUsage(); refreshResearch() }, 10000)
+
+load().then(s => { store = s; render(); refreshDocs() })
+refreshUsage()
+refreshResearch()
 </script>
 </body>
 </html>

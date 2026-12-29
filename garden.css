@@ -180,3 +180,14 @@ main>header,main>.paper,main>nav{position:relative;z-index:2}
 .rhythm{margin:12px 0;padding:10px 12px;border:2px solid #99aa70;border-radius:8px;background:#eef0c9;color:#405431}
 .rhythm meter{display:block;width:100%;height:17px;margin:2px 0 4px}
 .rhythm small{display:block;line-height:1.35}
+
+/* AI Duo research panel (duo-watch.js): readable from across the room while the machine works overnight. */
+.ai-work{grid-column:1;padding:12px 14px;background:#2f2a40;color:#fff3d6;border-color:#1d1a2a;box-shadow:inset 0 3px #4a4363,0 3px #0006}
+.ai-work h2{margin:0 0 6px;font-size:17px}
+.ai-work p{margin:4px 0;font-size:14px;line-height:1.35}
+.ai-work .big{font-size:19px;font-weight:750;color:#ffd98a}
+.ai-work .muted{color:#cdbfdc}
+.ai-work .warn{color:#ffb3a0}
+.ai-work footer{margin-top:8px;justify-content:flex-end}
+.ai-work footer a,.ai-work footer button{color:#3a2a1c}
+.ai-work[hidden]{display:none}

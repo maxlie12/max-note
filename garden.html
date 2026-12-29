@@ -8,6 +8,8 @@
 <script defer src="logic.js"></script>
 <script defer src="garden.js"></script>
 <script defer src="valley.js"></script>
+<script defer src="duo.js"></script>
+<script defer src="duo-watch.js"></script>
 </head>
 <body>
 <div id="vista" aria-hidden="true"><div id="indoors"></div></div>
@@ -24,6 +26,7 @@
 <textarea id="note" maxlength="2000" aria-label="Ghi chú hôm nay" placeholder="Viết vài dòng…"></textarea>
 <footer><button id="back" class="close" aria-label="Đóng">×</button><small id="saved" role="status"></small><button id="save">Lưu</button></footer>
 </section>
+<section class="paper ai-work" id="ai-work" aria-live="polite" aria-label="Phiên nghiên cứu AI" hidden></section>
 <div id="garden-life"><button type="button" id="open-journal" aria-haspopup="dialog">♥ Nhật ký</button><span id="life-status"></span><button id="camera" aria-pressed="false" type="button">Toàn cảnh</button></div><div id="error" role="alert"></div>
 <section class="paper timer">
 <div class="tabs"><button aria-pressed="true" id="focus">Tập trung</button><button aria-pressed="false" id="rest">Nghỉ</button></div>

@@ -32,6 +32,7 @@ jobs:
           node --check scripts/check-agent-kit.mjs
           node scripts/check-agent-kit.mjs
           node scripts/duo.test.mjs
+          node --test scripts/duo-research.test.mjs
 
   browser-smoke:
     runs-on: ubuntu-latest

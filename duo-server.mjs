@@ -4,12 +4,13 @@ import http from 'node:http'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { existsSync } from 'node:fs'
-import { readFile, writeFile, mkdtemp, mkdir, rm, lstat, realpath } from 'node:fs/promises'
+import { readFile, writeFile, appendFile, rename, mkdtemp, mkdir, rm, lstat, realpath } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { tmpdir } from 'node:os'
+import { tmpdir, homedir } from 'node:os'
 import { join, normalize, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import './duo.js'
+import { createMeter, createResearch, isQuotaError, LIMITS, TEST_PRESETS, claudeLimits, readCodexLimits } from './duo-research.mjs'
 const D = globalThis.Duo
 
 const PORT = Number(process.env.DUO_PORT) || 8787
@@ -18,12 +19,16 @@ const NAMES = { claude: 'Claude', codex: 'ChatGPT', user: 'Người dùng', duo:
 // Context Bridge documents live next to the repo (never inside it or a worktree), one folder per Duo folder.
 // DUO_CONTEXT_DIR exists so tests can use a temp folder instead of the real one.
 export const CTX_ROOT = process.env.DUO_CONTEXT_DIR ? normalize(process.env.DUO_CONTEXT_DIR) : join(ROOT, '..', 'max-note-duo-context')
+// Usage meter and research run state, also outside the repo. DUO_STATE_DIR lets tests use a temp folder.
+export const STATE_ROOT = process.env.DUO_STATE_DIR ? normalize(process.env.DUO_STATE_DIR) : join(ROOT, '..', 'max-note-duo-state')
+const meter = createMeter(STATE_ROOT)
+await meter.load()
 const MAX_BODY = 2 * 1024 * 1024, MAX_DOC = 512 * 1024, MAX_DOCS = 200, CTX_BUDGET = 6000
 const TIMEOUT_MS = 5 * 60 * 1000
 // Missions that may edit code run in a per-folder git worktree next to the repo, on branch duo/<space>.
 const WT_ROOT = join(ROOT, '..', 'max-note-duo-worktrees')
 const run = promisify(execFile)
-const git = (args, cwd = ROOT) => run('git', args, { cwd, maxBuffer: 20e6 }).then(r => r.stdout)
+export const git = (args, cwd = ROOT) => run('git', args, { cwd, maxBuffer: 20e6 }).then(r => r.stdout)
 export const validSpace = s => typeof s === 'string' && /^[a-z0-9][a-z0-9-]{0,60}$/.test(s)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' }
 
@@ -37,6 +42,7 @@ Hãy viết tin nhắn tiếp theo: trả lời người dùng, ngắn gọn, đ
 Hãy viết tin nhắn tiếp theo của bạn: trả lời người dùng hoặc phản hồi ${other}, ngắn gọn, đúng chủ đề.`
   return `${room}
 Chỉ viết nội dung tin nhắn, không ghi tên mình ở đầu.
+Nếu điều gì không có trong lịch sử chat, phần ĐÃ CHỐT, tài liệu hay code thì nói rõ là không biết; không bịa tên file, số liệu hay quyết định.
 ${edit
     ? `Bạn đang ở một worktree riêng của repo Max Note (nhánh duo/${space}). Bạn ĐƯỢC sửa và tạo file trong thư mục này để làm phần việc của mình, nhưng không chạy lệnh nào. Đọc AGENTS.md trước khi sửa. Sửa xong, viết tóm tắt đã sửa file nào và vì sao; người dùng sẽ tự xem diff và chạy test.`
     : `Bạn đang ở thư mục code Max Note, chỉ được đọc (không sửa file). Khi cần kiến trúc hoặc UI/UX, đọc AGENTS.md, README.md, docs/ROADMAP.md và file liên quan.`}
@@ -111,6 +117,55 @@ export async function retrieveFor(space, query) {
   return space && query ? D.retrieve(await approvedDocs(space), query, { budget: CTX_BUDGET }) : []
 }
 
+// ---- Chat history storage: index.json (folders without chats) + one append-only JSONL file per channel ----
+// Lives outside the repo in STATE_ROOT/chats, so it has no 5 MB localStorage ceiling and is never committed.
+export const STORE_ROOT = join(STATE_ROOT, 'chats')
+const CHANNELS = ['group', 'codex', 'claude']
+const folderDir = id => {
+  // Folder ids are UUIDs (or d-<time>-<hex>); anything else is refused rather than mapped to a shared folder.
+  const space = typeof id === 'string' && /^[A-Za-z0-9-]{1,100}$/.test(id) && /[A-Za-z0-9]/.test(id) ? D.ctxSpace({ id }) : ''
+  if (!validSpace(space)) throw new Error('bad request')
+  return join(STORE_ROOT, space)
+}
+// Writes to the same file run one after another, so parallel agent replies never interleave a line.
+const queues = new Map()
+const serial = (key, fn) => { const p = (queues.get(key) || Promise.resolve()).then(fn); queues.set(key, p.catch(() => {})); return p }
+let lastRev = -1
+
+export async function loadStore() {
+  let index
+  try { index = JSON.parse(await readFile(join(STORE_ROOT, 'index.json'), 'utf8')) }
+  catch (e) { if (e.code === 'ENOENT') return null; throw new Error('index.json của lịch sử Duo bị hỏng; không ghi đè. Sửa hoặc đổi tên file trong ' + STORE_ROOT) }
+  for (const f of Array.isArray(index.folders) ? index.folders : []) {
+    f.chats = {}
+    for (const c of CHANNELS) {
+      let raw = ''
+      try { raw = await readFile(join(folderDir(f.id), c + '.jsonl'), 'utf8') } catch { /* no messages yet */ }
+      // A torn last line (crash mid-write) is skipped instead of failing the whole folder.
+      f.chats[c] = raw.split('\n').flatMap(l => { try { return l ? [JSON.parse(l)] : [] } catch { return [] } })
+    }
+  }
+  return D.normalize(index)
+}
+export async function saveMeta(store, rev) {
+  const clean = D.normalize(store)
+  return serial('index', async () => {
+    if (rev <= lastRev) return { stale: true } // an older save arrived late; the newer one already won
+    lastRev = rev
+    await mkdir(STORE_ROOT, { recursive: true })
+    const file = join(STORE_ROOT, 'index.json')
+    await writeFile(file + '.tmp', JSON.stringify({ ...clean, folders: clean.folders.map(({ chats, ...meta }) => meta) }))
+    await rename(file + '.tmp', file) // atomic replace: a crash never leaves a half-written index
+    return { ok: true }
+  })
+}
+export async function appendMsgs(folder, channel, msgs) {
+  if (!CHANNELS.includes(channel) || !Array.isArray(msgs) || !msgs.length || msgs.length > 500) throw new Error('bad request')
+  const lines = msgs.map(m => { const c = D.cleanMsg(m); if (!c || c.who.length > 20 || c.text.length > 200000) throw new Error('bad request'); return JSON.stringify(c) + '\n' }).join('')
+  const dir = folderDir(folder)
+  return serial(dir + channel, async () => { await mkdir(dir, { recursive: true }); await appendFile(join(dir, channel + '.jsonl'), lines); return { ok: true } })
+}
+
 // Maps a URL path to a file inside ROOT, or null if it escapes ROOT or touches a dotfile (.git, .env).
 export function staticPath(urlPath) {
   let rel
@@ -130,7 +185,7 @@ async function worktree(space) {
 }
 
 // Commits whatever the editing agent changed, so the user can review and merge the duo/<space> branch.
-async function commitAll(dir, message) {
+export async function commitAll(dir, message) {
   await git(['add', '-A'], dir)
   const files = (await git(['diff', '--cached', '--name-only'], dir)).split('\n').filter(Boolean)
   if (files.length) await git(['commit', '-m', message], dir)
@@ -144,7 +199,48 @@ export async function diff(space) {
   return { branch, dir: join(WT_ROOT, space), stat, patch: patch.length > 200000 ? patch.slice(0, 200000) + '\n… (cắt bớt, xem đầy đủ bằng git diff)' : patch }
 }
 
-async function ask(who, prompt, { cwd = ROOT, edit = false } = {}) {
+// ---- CLI output → text + usage. Claude: `-p --output-format stream-json --verbose`; Codex: `exec --json` events + the -o file. ----
+// Accepts stream-json (one event per line: rate_limit_event, …, result) and the older single-object json.
+export function parseClaude(stdout) {
+  let j = null, limits = null
+  for (const line of stdout.split(/\r?\n/)) {
+    let e; try { e = JSON.parse(line) } catch { continue }
+    if (e.type === 'rate_limit_event') limits = claudeLimits(e.rate_limit_info) || limits
+    if (e.type === 'result' || (!e.type && 'result' in e)) j = e
+  }
+  if (!j) return { text: stdout.trim(), usage: { in: 0, out: 0, cost: 0 }, limits, unmetered: true }
+  if (j.is_error) throw Object.assign(new Error(String(j.result || j.error || 'claude lỗi').slice(0, 500)), isQuotaError(JSON.stringify(j)) ? { code: 'quota' } : {})
+  const u = j.usage || {}
+  return { text: String(j.result ?? '').trim(), usage: { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0, cost: j.total_cost_usd || 0 }, limits }
+}
+const CODEX_HOME = process.env.CODEX_HOME || join(homedir(), '.codex')
+let codexReadAt = 0
+// Free refresh: Codex's own session log already holds the account-wide limits, including use outside Duo.
+async function refreshCodexLimits(force = false) {
+  if (!force && Date.now() - codexReadAt < 30e3) return
+  codexReadAt = Date.now()
+  await meter.limits('codex', await readCodexLimits(CODEX_HOME).catch(() => null), 'nhật ký phiên Codex')
+}
+export function parseCodex(stdout, finalText = '') {
+  const usage = { in: 0, out: 0, cost: 0 }
+  let last = ''
+  for (const line of stdout.split(/\r?\n/)) {
+    let e; try { e = JSON.parse(line) } catch { continue }
+    if (e.type === 'turn.completed' && e.usage) { usage.in += e.usage.input_tokens || 0; usage.out += (e.usage.output_tokens || 0) + (e.usage.reasoning_output_tokens || 0) }
+    if (e.type === 'item.completed' && e.item?.type === 'agent_message') last = e.item.text || last
+    if (e.type === 'error' || e.type === 'turn.failed') {
+      const msg = String(e.message || e.error?.message || JSON.stringify(e)).slice(0, 500)
+      throw Object.assign(new Error('codex: ' + msg), isQuotaError(msg) ? { code: 'quota' } : {})
+    }
+  }
+  return { text: (finalText || last).trim(), usage }
+}
+// Kills the whole process tree: with shell: true on Windows, p.kill() would only stop cmd.exe and leave the CLI running.
+const killTree = p => (process.platform === 'win32' ? spawn('taskkill', ['/pid', String(p.pid), '/T', '/F']) : p.kill())
+
+async function ask(who, prompt, { cwd = ROOT, edit = false, timeoutMs = TIMEOUT_MS } = {}) {
+  const why = meter.blocked(who)
+  if (why) throw Object.assign(new Error(`${NAMES[who]} đang tạm dừng vì ${why === 'quota' ? 'đã báo hết quota' : `mức dùng bạn nhập ≥${LIMITS.stopPct}%`}. Bấm "Đã có quota lại" ở thẻ Quota khi đã kiểm tra.`), { code: 'quota' })
   // Both CLIs run in the repo so they read AGENTS.md and the code, but read-only:
   // codex via its sandbox, claude by denying every writing/network tool and the gitignored secret/backup files.
   // shortcut: codex's read-only sandbox can still read .env or backups if they exist here; keep them out of this folder.
@@ -155,26 +251,35 @@ async function ask(who, prompt, { cwd = ROOT, edit = false } = {}) {
   const secrets = ['"Read(./.env*)"', '"Read(./**/*backup*.json)"']
   const [cmd, args] = who === 'claude'
     ? ['claude', edit
-      ? ['-p', '--permission-mode', 'acceptEdits', '--disallowedTools', 'Bash', 'PowerShell', 'NotebookEdit', 'WebFetch', 'WebSearch', ...secrets]
-      : ['-p', '--disallowedTools', 'Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', ...secrets]]
-    : ['codex', ['exec', '--sandbox', edit ? 'workspace-write' : 'read-only', '-o', `"${outFile}"`, '-']]
+      ? ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--disallowedTools', 'Bash', 'PowerShell', 'NotebookEdit', 'WebFetch', 'WebSearch', ...secrets]
+      : ['-p', '--output-format', 'stream-json', '--verbose', '--disallowedTools', 'Bash', 'PowerShell', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch', ...secrets]]
+    : ['codex', ['exec', '--json', '--sandbox', edit ? 'workspace-write' : 'read-only', '-o', `"${outFile}"`, '-']]
   try {
     const stdout = await new Promise((resolve, reject) => {
       // shell: true is needed on Windows for .cmd shims; args are fixed, the prompt goes via stdin.
       const p = spawn(cmd, args, { cwd, shell: true })
       let out = '', err = ''
-      const timer = setTimeout(() => { p.kill(); reject(new Error(`${cmd} quá ${TIMEOUT_MS / 1000}s`)) }, TIMEOUT_MS)
+      const timer = setTimeout(() => { killTree(p); reject(new Error(`${cmd} quá ${Math.round(timeoutMs / 1000)}s`)) }, timeoutMs)
       p.stdout.on('data', d => { out += d })
       p.stderr.on('data', d => { err += d })
       p.on('error', reject)
       p.on('close', code => {
         clearTimeout(timer)
-        code === 0 ? resolve(out) : reject(new Error(`${cmd} lỗi (exit ${code}): ${err.slice(-500)}`))
+        if (code === 0) return resolve(out)
+        const detail = (err.slice(-400) + '\n' + out.slice(-400)).trim()
+        reject(Object.assign(new Error(`${cmd} lỗi (exit ${code}): ${detail}`), isQuotaError(detail) ? { code: 'quota' } : {}))
       })
       p.stdin.end(prompt)
     })
-    // codex writes its final answer to -o; its stdout also carries progress logs.
-    return who === 'codex' ? (await readFile(outFile, 'utf8')).trim() : stdout.trim()
+    // codex writes its final answer to -o; its stdout carries the JSON event stream with token usage.
+    const r = who === 'codex' ? parseCodex(stdout, await readFile(outFile, 'utf8').catch(() => '')) : parseClaude(stdout)
+    await meter.record(who, r.usage)
+    if (who === 'claude') await meter.limits('claude', r.limits, 'lượt Claude gần nhất')
+    else await refreshCodexLimits(true)
+    return r
+  } catch (e) {
+    if (e.code === 'quota') await meter.quota(who, e.message)
+    throw e
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }
@@ -183,6 +288,25 @@ async function ask(who, prompt, { cwd = ROOT, edit = false } = {}) {
 // Only this machine's own page may call the server: blocks DNS-rebinding hosts and cross-site origins.
 export const localRequest = h => [`127.0.0.1:${PORT}`, `localhost:${PORT}`].includes(h.host) && (!h.origin || [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`].includes(h.origin))
 
+// Research runs reuse the same ask() and the existing per-space worktree/commit helpers.
+// Keeps Windows from sleeping while a run is active (the screen may still turn off). The helper PowerShell exits on its own
+// once this server's process is gone, so a crash or Ctrl+C never leaves the machine stuck awake.
+// shortcut: Windows only; on macOS/Linux the machine can still sleep mid-run, wrap the server in caffeinate/systemd-inhibit there.
+let awakeProc = null
+function awake(on) {
+  if (process.platform !== 'win32') return
+  if (on && !awakeProc) {
+    const ps = `Add-Type -Name P -Namespace W -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+if (-not [W.P]::SetThreadExecutionState([uint32]2147483649)) { exit 3 } # ES_CONTINUOUS|ES_SYSTEM_REQUIRED; a hex literal turns negative in PowerShell 5.1
+while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 20 }`
+    awakeProc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { stdio: 'ignore', windowsHide: true })
+    awakeProc.on('exit', code => { if (code) console.warn('Không giữ được máy thức (mã ' + code + '); hãy tắt chế độ ngủ khi chạy nghiên cứu qua đêm.'); awakeProc = null }).on('error', () => { awakeProc = null })
+  } else if (!on && awakeProc) { awakeProc.kill(); awakeProc = null }
+}
+const note = (folder, text) => appendMsgs(folder, 'group', [{ who: 'duo', text, at: new Date().toISOString() }])
+const research = createResearch({ ask, worktree, commitAll, git, retrieveFor, meter, note, awake, stateDir: join(STATE_ROOT, 'research'), root: ROOT })
+await research.init()
+
 export const ROUTES = {
   async '/turn'({ who, transcript, brief = '', solo = false, space = '', edit = false, title = '', ctxSpace = '', query = '' }) {
     if (!(who in NAMES) || who === 'user' || who === 'duo' || !Array.isArray(transcript) || typeof brief !== 'string' || brief.length > 8000 || typeof solo !== 'boolean'
@@ -190,10 +314,35 @@ export const ROUTES = {
       || (ctxSpace !== '' && !validSpace(ctxSpace)) || typeof query !== 'string' || query.length > 8000) throw new Error('bad request')
     const context = await retrieveFor(ctxSpace, query)
     const cwd = space ? await worktree(space) : ROOT
-    const text = await ask(who, buildPrompt(who, transcript, { brief, solo, edit, space, context }), { cwd, edit })
+    const { text, usage } = await ask(who, buildPrompt(who, transcript, { brief, solo, edit, space, context }), { cwd, edit })
     const files = edit ? await commitAll(cwd, `Duo ${NAMES[who]}: ${title.replace(/\s+/g, ' ').slice(0, 120) || 'nhiệm vụ'}`) : undefined
-    return { text, files, branch: space ? 'duo/' + space : undefined, used: context.map(({ doc, title, n }) => ({ doc, title, n })) }
+    return { text, usage, files, branch: space ? 'duo/' + space : undefined, used: context.map(({ doc, title, n }) => ({ doc, title, n })) }
   },
+  // ---- Chat history ----
+  async '/store/load'() { return { store: await loadStore(), dir: STORE_ROOT } },
+  async '/store/meta'({ store, rev }) { if (!Number.isSafeInteger(rev)) throw new Error('bad request'); return saveMeta(store, rev) },
+  async '/store/append'({ folder, channel, msgs }) { return appendMsgs(folder, channel, msgs) },
+  async '/store/delete'({ folder }) { const dir = folderDir(folder); await serial('del' + dir, () => rm(dir, { recursive: true, force: true })); return { ok: true } },
+  // ---- Quota & usage ----
+  async '/usage'() { await refreshCodexLimits(); return { ...meter.snapshot(), research: (await research.status()).run } },
+  // Claude only reports its limits with a reply, so a refresh costs one tiny turn (~20–40k mostly cached tokens).
+  async '/usage/refresh'({ who }) {
+    if (who !== 'codex') throw new Error('bad request') // Claude's limits arrive with each of its turns; refreshing would cost one.
+    await refreshCodexLimits(true)
+    return meter.snapshot()
+  },
+  async '/usage/report'({ who, usedPct }) {
+    if (!['codex', 'claude'].includes(who) || !(usedPct === null || (typeof usedPct === 'number' && usedPct >= 0 && usedPct <= 100))) throw new Error('bad request')
+    await meter.report(who, usedPct); return meter.snapshot()
+  },
+  async '/usage/clear'({ who }) { if (!['codex', 'claude'].includes(who)) throw new Error('bad request'); await meter.clear(who); return meter.snapshot() },
+  // ---- Autonomous research ----
+  async '/research/presets'() { return { limits: LIMITS, presets: Object.fromEntries(Object.entries(TEST_PRESETS).map(([k, p]) => [k, p.label])) } },
+  async '/research/start'(config) { return research.start(config) },
+  async '/research/stop'() { return research.stop() },
+  async '/research/resume'({ id }) { return research.resume(id) },
+  async '/research/status'() { return research.status() },
+  async '/research/report'({ id }) { return research.report(id) },
   async '/diff'({ space }) {
     if (!validSpace(space)) throw new Error('bad request')
     return diff(space)
@@ -241,7 +390,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify(out))
     } catch (e) {
       res.writeHead(500, { 'content-type': 'application/json' })
-      return res.end(JSON.stringify({ error: e.message }))
+      return res.end(JSON.stringify({ error: e.message, code: e.code }))
     }
   }
   const file = req.method === 'GET' && staticPath(req.url)

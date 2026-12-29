@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 // Context Bridge tests write into a throwaway folder, never the real ../max-note-duo-context.
 const TMP = await fs.mkdtemp(path.join(os.tmpdir(), 'duo-ctx-test-'))
-process.env.DUO_CONTEXT_DIR = path.join(TMP, 'ctx')
+process.env.DUO_CONTEXT_DIR = path.join(TMP, 'ctx'); process.env.DUO_STATE_DIR = path.join(TMP, 'state')
 const { buildPrompt, staticPath, validSpace, CTX_ROOT, ctxPath, importDoc, retrieveFor, localRequest, ROUTES } = await import('../duo-server.mjs')
 
 const p = buildPrompt('claude', [{ who: 'user', text: 'Chào' }, { who: 'codex', text: 'Hi' }])
@@ -38,6 +38,10 @@ const f = D.newFolder('Atlas')
 const mission = { text: 'Làm atlas', steps: [{ who: 'codex' }, { who: 'claude' }] }
 assert.match(D.brief(f, { mission, who: 'codex' }), /bước 1\/2[\s\S]*Claude sẽ nhận kết quả/)
 assert.match(D.brief(f, { mission, who: 'claude' }), /bước 2\/2[\s\S]*ChatGPT đã làm xong/)
+// Failover: ChatGPT performs Claude's step 2 while Claude is out of quota.
+const standIn = D.brief(f, { mission, who: 'codex', as: 'claude' })
+assert.match(standIn, /Bạn là ChatGPT, đang LÀM THAY Claude[\s\S]*Thực thi[\s\S]*bước 2\/2/)
+assert.doesNotMatch(D.brief(f, { mission, who: 'codex' }), /LÀM THAY/)
 assert.match(D.brief(f, { task: { title: 'Atlas map', status: 'doing', project: 'atlas', next: 'vẽ', due: '' } }), /Atlas map · Đang làm · dự án atlas · bước tiếp: vẽ/)
 
 assert.equal(D.workSlug({ name: 'Atlas bản đồ Đà Lạt', id: '1A2B3C4D-xyz' }), 'atlas-ban-do-da-lat-1a2b3c4d')
@@ -151,6 +155,69 @@ let linked = true
 try { await fs.symlink(outside, path.join(CTX_ROOT, 'linked'), 'junction') } catch { linked = false }
 if (linked) await assert.rejects(ctxPath('linked', 'manifest.json'), /ngoài thư mục context|symlink/)
 else console.log('skip: cannot create junction here')
+
+// Đã chốt: kept by normalize, capped, and placed in the brief; prompt forbids guessing.
+{
+  const D = globalThis.Duo
+  const n = D.normalize({ version: 1, folders: [{ id: 'm1', name: 'A', memory: 'x'.repeat(5000), memoryAt: 3 }, { id: 'm2', memoryAt: -1 }] })
+  assert.equal(n.folders[0].memory.length, D.MEMORY_MAX)
+  assert.equal(n.folders[0].memoryAt, 3)
+  assert.equal(n.folders[1].memoryAt, 0)
+  assert.match(D.brief({ ...D.newFolder('A'), memory: 'Dùng Mermaid' }), /ĐÃ CHỐT[\s\S]*Dùng Mermaid/)
+  assert.doesNotMatch(D.brief(D.newFolder('A')), /ĐÃ CHỐT/)
+  assert.match(buildPrompt('codex', []), /không bịa tên file/)
+}
+
+// Chat history files: append-only per channel, index without chats, stale saves ignored, torn lines skipped.
+{
+  const D = globalThis.Duo
+  assert.deepEqual(await ROUTES['/store/load'](), { store: null, dir: path.join(TMP, 'state', 'chats') })
+  const s = D.fresh(), f = s.folders[0]
+  f.chats.group.push({ who: 'user', text: 'không được lưu trong index' })
+  await ROUTES['/store/meta']({ store: s, rev: 10 })
+  await Promise.all([1, 2, 3].map(i => ROUTES['/store/append']({ folder: f.id, channel: 'group', msgs: [{ who: 'claude', text: 'tin ' + i, at: 't' }] })))
+  const dir = path.join(TMP, 'state', 'chats')
+  assert.doesNotMatch(await fs.readFile(path.join(dir, 'index.json'), 'utf8'), /không được lưu/)
+  await fs.appendFile(path.join(dir, D.ctxSpace(f), 'group.jsonl'), '{"who":"claude","te') // simulated crash mid-write
+  let back = (await ROUTES['/store/load']()).store
+  assert.deepEqual(back.folders[0].chats.group.map(m => m.text).sort(), ['tin 1', 'tin 2', 'tin 3'])
+  assert.deepEqual(await ROUTES['/store/meta']({ store: { ...s, folders: [] }, rev: 9 }), { stale: true })
+  assert.equal((await ROUTES['/store/load']()).store.folders[0].id, f.id)
+  await assert.rejects(ROUTES['/store/append']({ folder: f.id, channel: 'evil', msgs: [{ who: 'u', text: 'x' }] }), /bad request/)
+  for (const bad of ['../../x', '../..', '---', 'a/b', 'x'.repeat(101)]) await assert.rejects(ROUTES['/store/append']({ folder: bad, channel: 'group', msgs: [{ who: 'u', text: 'x' }] }), /bad request/, bad)
+  await assert.rejects(ROUTES['/store/meta']({ store: { version: 2 }, rev: 11 }))
+  await ROUTES['/store/delete']({ folder: f.id })
+  back = (await ROUTES['/store/load']()).store
+  assert.deepEqual(back.folders[0].chats.group, [])
+  await fs.writeFile(path.join(dir, 'index.json'), '{oops')
+  await assert.rejects(ROUTES['/store/load'](), /bị hỏng; không ghi đè/)
+}
+
+{ // research run → Max Note task: doing/focus while running, blocked on BLOCKED, next from handoff, never done, backup once, no rewrite per poll
+  await import('../logic.js'); const N = globalThis.MaxNote, D = globalThis.Duo
+  const mem = new Map(), storage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)) }
+  const task = { ...N.makeTask({ title: 'P15 occlusion' }), id: 'task-9' }, other = { ...N.makeTask({ title: 'khác' }), id: 'task-1' }
+  mem.set('max-note-mvp-v1', JSON.stringify({ version: 1, tasks: [task, other], reflections: { '2026-12-29': 'ghi chú của tôi' }, focusDate: '2026-12-29', extra: 'giữ nguyên' }))
+  const backups = [], run = { id: 'r1', round: 1, status: 'running', reason: '', taskId: 'task-9', last: { next: 'đo lại\n  ở v=126' } }
+  const sync = r => D.syncNote(r, { N, storage, backup: raw => backups.push(raw), at: '2026-12-29T15:00:00.000Z' })
+  assert.equal(sync(run), 'P15 occlusion')
+  let data = JSON.parse(mem.get('max-note-mvp-v1')), t = data.tasks[0]
+  assert.deepEqual([t.status, t.focus, t.next, t.updatedAt], ['doing', true, 'AI: đo lại ở v=126', '2026-12-29T15:00:00.000Z'])
+  assert.deepEqual(data.tasks[1], other); assert.equal(data.extra, 'giữ nguyên'); assert.equal(data.reflections['2026-12-29'], 'ghi chú của tôi')
+  N.parseBackup(mem.get('max-note-mvp-v1'))
+  assert.equal(backups.length, 1); assert.equal(JSON.parse(backups[0]).tasks[0].status, 'todo', 'backup is the untouched data')
+  data.tasks[0].next = 'tôi tự sửa'; mem.set('max-note-mvp-v1', JSON.stringify(data))
+  assert.equal(sync(run), '', 'same run step: the user edit stays')
+  assert.equal(JSON.parse(mem.get('max-note-mvp-v1')).tasks[0].next, 'tôi tự sửa')
+  sync({ ...run, round: 2, status: 'finished', reason: 'blocked', last: { next: 'cần bạn chọn lens' } })
+  t = JSON.parse(mem.get('max-note-mvp-v1')).tasks[0]
+  assert.equal(t.status, 'blocked'); assert.equal(backups.length, 1, 'backup only before the first change')
+  sync({ ...run, round: 3, status: 'finished', reason: 'done' })
+  assert.notEqual(JSON.parse(mem.get('max-note-mvp-v1')).tasks[0].status, 'done', 'AI DONE never closes the task')
+  assert.equal(D.taskFromRun({ ...task, status: 'done' }, run, 'x'), null)
+  assert.equal(sync({ ...run, taskId: '' }), '')
+  mem.set('max-note-mvp-v1', '{broken'); assert.throws(() => sync({ ...run, round: 9 })); assert.equal(mem.get('max-note-mvp-v1'), '{broken', 'damaged data is not overwritten')
+}
 
 await fs.rm(TMP, { recursive: true, force: true })
 console.log('ok')

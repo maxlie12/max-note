@@ -12,13 +12,14 @@
   const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
 
   function newFolder(name = 'Việc chung') {
-    return { id: id(), name: str(name, 80).trim() || 'Việc chung', taskId: '', roles: { ...DEFAULT_ROLES }, first: 'codex', chats: { group: [], codex: [], claude: [] }, missions: [], createdAt: new Date().toISOString() }
+    return { id: id(), name: str(name, 80).trim() || 'Việc chung', taskId: '', roles: { ...DEFAULT_ROLES }, first: 'codex', memory: '', memoryAt: 0, chats: { group: [], codex: [], claude: [] }, missions: [], createdAt: new Date().toISOString() }
   }
   function fresh() { const f = newFolder(); return { version: 1, active: f.id, folders: [f] } }
 
   const msg = m => m && typeof m.who === 'string' && typeof m.text === 'string'
     ? { who: m.who, text: m.text, at: str(m.at, 40), ...(m.mission ? { mission: str(m.mission, 100) } : {}) } : null
   const STATES = ['waiting', 'working', 'done', 'error']
+  const MEMORY_MAX = 4000
 
   // Throws on anything that is not a v1 store, so the caller can keep the raw copy instead of overwriting it.
   function normalize(raw) {
@@ -30,6 +31,8 @@
       taskId: str(f.taskId, 100),
       roles: { codex: str(f.roles?.codex, 500) || DEFAULT_ROLES.codex, claude: str(f.roles?.claude, 500) || DEFAULT_ROLES.claude },
       first: AGENTS.includes(f.first) ? f.first : 'codex',
+      memory: str(f.memory, MEMORY_MAX),
+      memoryAt: Number.isSafeInteger(f.memoryAt) && f.memoryAt >= 0 ? f.memoryAt : 0,
       chats: Object.fromEntries(['group', ...AGENTS].map(c => [c, (Array.isArray(f.chats?.[c]) ? f.chats[c] : []).map(msg).filter(Boolean)])),
       missions: (Array.isArray(f.missions) ? f.missions : []).filter(m => m && typeof m.id === 'string' && typeof m.text === 'string').map(m => ({
         id: m.id, text: m.text, at: str(m.at, 40), edit: m.edit === true,
@@ -60,7 +63,8 @@
 
   const STATUS = { todo: 'Cần làm', doing: 'Đang làm', blocked: 'Bị chặn', done: 'Đã xong' }
   // Context each CLI receives: folder, roles, linked note, focus, and (for a mission) this agent's step.
-  function brief(folder, { task = null, focus = '', mission = null, who = '' } = {}) {
+  // `as`: the agent whose step `who` performs because `as` is out of quota (failover).
+  function brief(folder, { task = null, focus = '', mission = null, who = '', as = '' } = {}) {
     const lines = [
       `Thư mục làm việc: ${folder.name}`,
       `Vai trò ChatGPT: ${folder.roles.codex}`,
@@ -68,10 +72,14 @@
       task ? `Ghi chú Max Note đang gắn: ${task.title} · ${STATUS[task.status] ?? task.status} · dự án ${task.project}${task.next ? ' · bước tiếp: ' + task.next : ''}${task.due ? ' · hạn ' + task.due : ''}` : 'Chưa gắn ghi chú Max Note.',
       `Focus: ${focus || 'không rõ'}`
     ]
+    if (folder.memory) lines.push('', 'ĐÃ CHỐT (người dùng đã duyệt; là quyết định mới nhất, ưu tiên hơn lịch sử chat):', folder.memory)
     if (mission && who) {
-      const i = mission.steps.findIndex(s => s.who === who)
-      const other = mission.steps.find(s => s.who !== who)?.who
-      lines.push('', `NHIỆM VỤ ĐƯỢC GIAO: ${mission.text}`, `Bạn là ${NAMES[who]}, phần việc của bạn: ${folder.roles[who]}`,
+      const role = as || who
+      const i = mission.steps.findIndex(s => s.who === role)
+      const other = mission.steps.find(s => s.who !== role)?.who
+      lines.push('', `NHIỆM VỤ ĐƯỢC GIAO: ${mission.text}`, as && as !== who
+        ? `Bạn là ${NAMES[who]}, đang LÀM THAY ${NAMES[as]} (${NAMES[as]} hết quota). Phần việc cần làm: ${folder.roles[as]}`
+        : `Bạn là ${NAMES[who]}, phần việc của bạn: ${folder.roles[who]}`,
         i === 0
           ? `Bạn làm bước 1/2. ${NAMES[other]} sẽ nhận kết quả của bạn để làm tiếp, hãy bàn giao rõ ràng.`
           : `Bạn làm bước 2/2. ${NAMES[other]} đã làm xong phần của họ ở tin nhắn ngay trên, hãy nhận kết quả đó và làm tiếp phần của bạn.`)
@@ -208,6 +216,45 @@
     return [...old, ...(skipped ? [{ who: 'duo', text: `(${skipped} tin nhắn cũ hơn không gửi kèm vì không liên quan)` }] : []), ...tail.map(cut)]
   }
 
-  root.Duo = { KEY, AGENTS, NAMES, DEFAULT_ROLES, newFolder, fresh, normalize, focusInfo, focusText, brief, workSlug, ctxSpace, id,
-    chatgptList, chatgptSelect, activeBranch, visibleText, chatgptMarkdown, redactSecrets, secretName, allowedName, terms, chunk, retrieve, pickHistory }
+  // ---- Research run → linked Max Note task ----
+  // While a run is active its task is "doing" and today's focus; BLOCKED makes it "blocked"; "next" follows the latest handoff.
+  // Never marks a task done: an AI saying DONE is not proof, the user closes it after reading the report.
+  function taskFromRun(task, run, at) {
+    if (!task || !run || task.status === 'done') return null
+    const t = { ...task }
+    if (run.status === 'running') { t.status = 'doing'; t.focus = true } else if (run.reason === 'blocked') t.status = 'blocked'
+    const next = String(run.last?.next || '').replace(/\s+/g, ' ').trim()
+    if (next) t.next = ('AI: ' + next).slice(0, 220)
+    if (t.status === task.status && t.focus === task.focus && t.next === task.next) return null
+    t.updatedAt = at; return t
+  }
+  const SYNC_KEY = 'max-note-duo-sync-v1', NOTE_KEY = 'max-note-mvp-v1'
+  // Writes at most once per run step (id:round:status), so the user's own edits between rounds are not overwritten every poll.
+  // Downloads a backup of the untouched Max Note data before the first automatic change, as the storage policy requires.
+  function syncNote(run, { N, storage, backup, at = new Date().toISOString() }) {
+    if (!run?.taskId) return ''
+    const mark = [run.id, run.round, run.status, run.reason].join(':')
+    let seen = {}
+    try { seen = JSON.parse(storage.getItem(SYNC_KEY)) || {} } catch { /* start over */ }
+    if (seen.mark === mark) return ''
+    const raw = storage.getItem(NOTE_KEY)
+    let title = ''
+    if (raw) {
+      N.parseBackup(raw) // throws on damaged data: never write over what cannot be read
+      const data = JSON.parse(raw), i = data.tasks.findIndex(t => t.id === run.taskId), t = i < 0 ? null : taskFromRun(data.tasks[i], run, at)
+      if (t) {
+        if (!seen.backedUp) { backup(raw); seen.backedUp = true }
+        data.tasks[i] = t; storage.setItem(NOTE_KEY, JSON.stringify(data)); title = t.title // other top-level fields kept as they were
+      }
+    }
+    storage.setItem(SYNC_KEY, JSON.stringify({ ...seen, mark }))
+    return title
+  }
+  const saveFile = (name, text) => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+  }
+
+  root.Duo = { KEY, AGENTS, NAMES, DEFAULT_ROLES, MEMORY_MAX, cleanMsg: msg, newFolder, fresh, normalize, focusInfo, focusText, brief, workSlug, ctxSpace, id,
+    chatgptList, chatgptSelect, activeBranch, visibleText, chatgptMarkdown, redactSecrets, secretName, allowedName, terms, chunk, retrieve, pickHistory, taskFromRun, syncNote, saveFile }
 })(globalThis)
