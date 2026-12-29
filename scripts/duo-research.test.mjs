@@ -246,3 +246,11 @@ test('round notes go to the linked Duo folder, the machine is kept awake only wh
   assert.throws(() => R.validateConfig({ ...s.cfg, folder: '../x' }, s.root), /bad request/)
   const quiet = await setup({ script: ok, rounds: 1 }); await run(quiet) // no folder linked: no note, no crash
 })
+
+test('checkpoints still track the research bundle when .gitignore lists it', async () => {
+  const s = await setup({ rounds: 2, script: (who, i, dir) => fs.writeFile(path.join(dir, 'bundle', `found-${i}.md`), who).then(() => ok(who, i, dir)) })
+  await fs.writeFile(path.join(s.repo, '.gitignore'), 'bundle/\n'); s.g('add', '-A'); s.g('commit', '-qm', 'ignore bundle')
+  await run(s)
+  const tracked = s.g('ls-files', 'bundle').toString()
+  assert.match(tracked, /bundle\/START-HERE\.md/); assert.match(tracked, /bundle\/found-2\.md/)
+})

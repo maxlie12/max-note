@@ -185,8 +185,10 @@ async function worktree(space) {
 }
 
 // Commits whatever the editing agent changed, so the user can review and merge the duo/<space> branch.
-export async function commitAll(dir, message) {
+// keep: a folder to stage even if .gitignore lists it (the research bundle is ignored in the main repo).
+export async function commitAll(dir, message, keep) {
   await git(['add', '-A'], dir)
+  if (keep && existsSync(join(dir, keep))) await git(['add', '-A', '-f', '--', keep], dir)
   const files = (await git(['diff', '--cached', '--name-only'], dir)).split('\n').filter(Boolean)
   if (files.length) await git(['commit', '-m', message], dir)
   return files

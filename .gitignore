@@ -7,3 +7,5 @@ max-note-*backup*.json
 .DS_Store
 node_modules/
 .vercel/
+# Atlas research bundle: local input for Duo Research Mode, never published.
+Atlas-Duo-Handoff/

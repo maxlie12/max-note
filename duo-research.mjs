@@ -242,7 +242,7 @@ export function createResearch(deps) {
       dir = await worktree(st.space)
       if (!st.base) {
         st.base = await head(dir)
-        if (c.source && !existsSync(join(dir, c.source))) { await snapshot(root, dir, c.source); await commitAll(dir, `Duo research ${st.id}: snapshot ${c.source}`) }
+        if (c.source && !existsSync(join(dir, c.source))) { await snapshot(root, dir, c.source); await commitAll(dir, `Duo research ${st.id}: snapshot ${c.source}`, c.source) }
         st.lastCheckpoint = await head(dir)
         const t = await runTests(dir, c.tests, remaining)
         st.testsLast = t; if (t.ok) st.lastGreen = st.lastCheckpoint
@@ -300,7 +300,7 @@ export function createResearch(deps) {
         const u = st.usage[who]; u.turns++; u.in += res.usage?.in || 0; u.out += res.usage?.out || 0; u.cost += res.usage?.cost || 0
         if (u.in + u.out >= c.budgets[who] * LIMITS.stopPct / 100 && !st.paused[who]) { st.paused[who] = 'budget'; event(st, `${NAMES[who]} đã dùng ≥${LIMITS.stopPct}% ngân sách token của phiên: tạm dừng agent này.`) }
         const h = parseHandoff(res.text)
-        const files = await commitAll(dir, `Duo research ${st.id} r${st.round} ${NAMES[who]}${standIn ? ' (thay ' + NAMES[standIn] + ')' : ''}`)
+        const files = await commitAll(dir, `Duo research ${st.id} r${st.round} ${NAMES[who]}${standIn ? ' (thay ' + NAMES[standIn] + ')' : ''}`, c.source)
         let sha = await head(dir)
         const t = await runTests(dir, c.tests, remaining)
         st.testsLast = t
