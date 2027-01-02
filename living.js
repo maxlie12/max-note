@@ -438,18 +438,30 @@
     }
     ctx.restore();
   }
+  const studioCat=room?new Image():null;
+  if(studioCat){studioCat.onload=()=>paint();studioCat.src='workspace/studio/cat.webp'}
+  function studioPet(w,h) {
+    if(!studioCat?.complete||!studioCat.naturalWidth)return;
+    const night=root.dataset.seasonLight==='night',walk=Math.sin(t*.45);
+    const x=w*(night?.83:.81+walk*.055),y=h*.89,hh=h*.10,ww=hh*studioCat.naturalWidth/studioCat.naturalHeight;
+    ctx.save();ctx.translate(Math.round(x),Math.round(y));
+    const shadow=ctx.createRadialGradient(0,0,0,0,0,ww*.43);shadow.addColorStop(0,'#38211988');shadow.addColorStop(1,'#38211900');
+    ctx.save();ctx.scale(1,.19);ctx.fillStyle=shadow;ctx.beginPath();ctx.ellipse(0,0,ww*.43,ww*.43,0,0,Math.PI*2);ctx.fill();ctx.restore();
+    const facing=night?1:Math.cos(t*.45)>0?-1:1,bob=night?0:Math.round(Math.abs(Math.sin(t*5))*h*.003);
+    ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(studioCat,-ww/2,-hh-bob,ww,hh);ctx.restore();
+  }
   function studio(w,h) {
     const season = root.dataset.season;
     const summer = season==='summer';
     const color = {winter:'#fff',spring:'#ffaacb',autumn:'#ff9a40',summer:'#fff694'}[season] || '#fff';
     ctx.save();
     ctx.beginPath();
-    ctx.rect(w*.38,h*.12,w*.49,h*.45);
+    ctx.rect(w*.35,h*.17,w*.50,h*.38);
     ctx.clip();
     for(let i=0;i<28;i++){
       const v=(i*.61+t*(.09+.015*(i%5)))%1;
-      const x=w*(.38+(i*.157)%.49)+Math.sin(i+t)*3;
-      const y=h*(.12+v*.45);
+      const x=w*(.35+(i*.157)%.50)+Math.sin(i+t)*3;
+      const y=h*(.17+v*.38);
       ctx.globalAlpha=summer ? .55+.45*Math.sin(t*2+i) : .87;
       rect(x,y,season==='winter'?1:2,1,color);
       if (season==='spring'||season==='autumn') rect(x+1,y+1,1,1,color);
@@ -463,9 +475,8 @@
       rect(x+2,y-flap,2,1,ink);
     }
     ctx.restore();
-    const walk = Math.sin(t*.52);
-    pet(cat,w*(.851+walk*.065),h*.91,Math.cos(t*.52)>0?-1:1,Math.abs(walk)<.95,root.dataset.seasonLight==='night'?'sleep':'walk');
-    if(room.querySelector('[data-mood="celebrate"]')) heart(w*.735,h*.48);
+    studioPet(w,h);
+    if(room.querySelector('[data-mood="celebrate"]')) heart(w*.65,h*.55);
   }
   function paint() {
     clearTimeout(timer);
@@ -474,7 +485,7 @@
     const stopped = reduced.matches || root.dataset.deskMotion==='off' || root.dataset.life==='paused';
     const animate = !stopped && root.dataset.deskMotion!=='light' && document.body.dataset.view!=='focus';
     if (pause) for(const id of ['water','feed','play']) document.getElementById(id).disabled = stopped;
-    const scale = room ? (stage.clientWidth>600?3:2)
+    const scale = room ? 1
       : 1.65;
     const w=Math.round(stage.clientWidth/scale), h=Math.round(stage.clientHeight/scale);
     if(canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; }

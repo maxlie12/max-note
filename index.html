@@ -48,7 +48,7 @@ input,select,textarea{border-color:var(--input-line);background:var(--field-bg);
 @media(max-width:600px){.theme-choices{grid-template-columns:repeat(3,minmax(0,1fr))}.theme-choice{min-height:83px}.theme-sample{height:38px;padding:6px}.appearance-controls label{flex:1 1 150px}}
 @media(max-width:340px){.theme-choices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){body{transition:none}}
-</style><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="workspace-links.css">
+</style><link rel="stylesheet" href="workspace.css?rev=studio-20270102"><link rel="stylesheet" href="workspace-links.css">
 <link rel="stylesheet" href="forest-theme.css">
 <link rel="stylesheet" href="well-world.css?rev=20270102-2">
 </head>
@@ -88,4 +88,4 @@ input,select,textarea{border-color:var(--input-line);background:var(--field-bg);
   if (event.persisted) window.location.reload();
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const changed=N.rollFocusDay(store,today());if(changed){reflectionDirty=false;persist()}else render()}});render();if(!storageReady)notify('Không đọc được dữ liệu đã lưu hoặc bộ nhớ bị chặn. Ứng dụng chưa lưu thay đổi; đừng nhập dữ liệu mới trước khi kiểm tra bản sao.')})();
-</script><script type="module" src="vendor/pixelfx/feedback.js"></script><script src="living.js"></script></body></html>
+</script><script type="module" src="vendor/pixelfx/feedback.js"></script><script src="living.js?rev=studio-20270102"></script></body></html>

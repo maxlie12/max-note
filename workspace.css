@@ -56,3 +56,29 @@ body{isolation:isolate}.season-world{position:fixed;inset:0;z-index:-1;overflow:
 @media(prefers-reduced-motion:no-preference){
 [data-desk-motion=full]:not([data-desk-paused]) body:not([data-view=focus]) .scene-art:after{animation:desk-glow 4.5s ease-in-out infinite alternate}
 }
+
+/* Studio v2: a single unwarped world projection, grounded character and contact shadow. */
+.desk-scene{aspect-ratio:3/2;min-height:0;align-self:start}
+.scene-art{background-image:url("workspace/studio/room.webp");background-size:100% 100%;background-position:center}
+.scene-art .scene-companion{--studio-actor:url("workspace/studio/explorer.webp");position:absolute;inset:auto auto 11.5% 65%;height:29.3%;width:26%;aspect-ratio:auto;transform:translateX(-50%);transform-origin:50% 100%;background:none;animation:none;opacity:1;filter:none}
+.scene-art .scene-companion[data-actor="samurai"]{--studio-actor:url("workspace/studio/samurai.webp");background:none}
+.scene-art .scene-companion[data-actor="witch"]{--studio-actor:url("workspace/studio/witch.webp");background:none}
+.scene-art .scene-companion[data-actor="knight"]{--studio-actor:url("workspace/studio/knight.webp");background:none}
+.scene-art .scene-companion::before{content:"";position:absolute;inset:auto 27% -3% 27%;height:8%;background:radial-gradient(ellipse,#3c2119b3 0%,#3c21195c 43%,transparent 75%);pointer-events:none}
+.scene-art .scene-companion::after{content:"";position:absolute;inset:0;background:var(--studio-actor) center bottom/auto 100% no-repeat;image-rendering:pixelated;transform-origin:50% 100%;animation:studio-breathe 3.4s ease-in-out infinite}
+.scene-art .scene-companion[data-mood="working"]::after{animation:studio-work 2.2s ease-in-out infinite}
+.scene-art .scene-companion[data-mood="celebrate"]::after{animation:studio-cheer .5s ease-in-out 2}
+.scene-art .scene-companion[data-mood="blocked"]::after{animation:none;transform:rotate(-2deg)}
+.scene-art .scene-companion[data-mood="rest"]::after{animation:studio-breathe 5s ease-in-out infinite}
+.scene-art .scene-companion[data-mood]{transform:translateX(-50%);opacity:1;filter:none;animation:none}
+.scene-art .scene-spirit,.scene-art .scene-stars{display:none}
+.scene-art .scene-lantern{left:86%;top:12%;width:9%;height:27%;background:radial-gradient(ellipse,#ffdd8866,transparent 68%)}
+.scene-art .scene-steam{left:24%;top:49%;width:7px;height:18px;opacity:.42}
+.scene-art:after{background:radial-gradient(ellipse 9% 21% at 89% 21%,#ffea9e77,transparent),radial-gradient(ellipse 10% 24% at 30% 22%,#ffbd6755,transparent)}
+[data-season-light="night"] .scene-art:before{inset:17% 14.4% 44.5% 34.4%;background:linear-gradient(#231a6288,#2c368a44)}
+@keyframes studio-breathe{50%{transform:scaleY(1.012) translateY(-.5%)}}
+@keyframes studio-work{50%{transform:rotate(-1.6deg) translateY(-.6%)}}
+@keyframes studio-cheer{50%{transform:translateY(-5%)}}
+[data-desk-motion="light"] .scene-art .scene-companion::after,[data-desk-motion="off"] .scene-art .scene-companion::after,[data-desk-paused] .scene-art .scene-companion::after,body[data-view="focus"] .scene-art .scene-companion::after{animation:none}
+@media(prefers-reduced-motion:reduce){.scene-art .scene-companion::after{animation:none!important}}
+@media(max-width:650px){.desk-scene{aspect-ratio:auto}.scene-art{aspect-ratio:3/2}.scene-art .scene-companion{left:65%;height:29.3%;width:26%;bottom:11.5%}}
