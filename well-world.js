@@ -166,7 +166,7 @@
     if(cached!==key){tg.clearRect(0,0,W,H);if(view==='well')wellWall(tg,p);else if(view==='cave')caveBase(tg,p);else forest(tg,p,view==='portal');cached=key}
     if(view==='well')wellFrame(ctx,p,t);else if(view==='cave')caveFrame(ctx,p,t);else if(view==='portal')portalFrame(ctx,p,t);else bellFrame(ctx,p,t);
     for(const [x,y,s,r] of motes){const xx=x+Math.sin(s+t*.38)*8,yy=(y+H-t*(1+r*3)%H)%H;ctx.globalAlpha=.26+.53*(.5+.5*Math.sin(t+s));fill(ctx,view==='cave'?'#a9e9ff':'#e4f4a7',xx,yy,r>.92?2:1,1)}
-    ctx.globalAlpha=1;
+    ctx.globalAlpha=1;canvas.dataset.phase=phase;canvas.dataset.scene=view;
   }
   const on=()=>root.dataset.theme==='well'&&!document.hidden;
   const visible=()=>on()&&scene.getBoundingClientRect().bottom>0&&scene.getBoundingClientRect().top<innerHeight;
@@ -176,8 +176,8 @@
     phase=palette[root.dataset.seasonLight]?root.dataset.seasonLight:'night';$('well-light').textContent='· '+lights[phase];
     if(frame&&(!visible()||!animated())){cancelAnimationFrame(frame);frame=0}
     if(!on()){stopSound();return}
-    if(!visible())return;
-    draw(0);if(!frame&&animated())frame=requestAnimationFrame(tick);
+    if(cached!==view+phase || visible())draw(0);
+    if(visible()&&!frame&&animated())frame=requestAnimationFrame(tick);
   }
   function updateReminder(){const title=$('desk-next-title')?.textContent?.trim();$('well-next').textContent=title&&!['Chưa có việc ưu tiên','Chưa có việc sẵn sàng'].includes(title)?'Bước tiếp theo: '+title:'Chưa có việc ưu tiên. Chọn một việc cho hôm nay.'}
   $('well-today').addEventListener('click',()=>{document.querySelector('[data-tab="today"]').click();$('desk-next-open').scrollIntoView({block:'center',behavior:animated()?'smooth':'auto'});$('desk-next-open').focus({preventScroll:true})});

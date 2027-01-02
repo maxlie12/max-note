@@ -34,7 +34,7 @@ const {chromium}=require('playwright');
    for(const phase of ['morning','day','evening','night']){
     await page.locator('#season-light').selectOption(phase);
     await page.locator('#well-canvas').scrollIntoViewIfNeeded();
-    await page.waitForFunction(p=>document.documentElement.dataset.seasonLight===p,phase);
+    await page.waitForFunction(p=>document.documentElement.dataset.seasonLight===p && document.getElementById('well-canvas').dataset.phase===p,phase);
     phaseFrames.add(await frame());
    }
    assert.equal(phaseFrames.size,4,'all day phases render distinct scenes');
