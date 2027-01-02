@@ -2,6 +2,7 @@
   // Generated original art, animated with local pixel-sized layers. No remote media.
   const W=768,H=512, TAU=Math.PI*2, duration=8;
   const images=['well','cave','portal','bell','sky-mask'];
+  const assetURL=name=>'workspace/well/'+name+(name==='sky-mask'?'.png':'.webp')+'?rev=20270102-2';
   const phases={
     morning:{sky:['#749ec7','#f4d9af'],sun:'#fff5d0',tint:'#e7b87d',alpha:.26},
     day:{sky:['#4298d2','#b9e8e0'],sun:'#fff7cc',tint:'#b0e3c1',alpha:.25},
@@ -56,7 +57,7 @@
       g.drawImage(sky,0,0);
     }
     return function render(g,view,phase,t){
-      if(!assets[view]||!phases[phase])return false;
+      if(!assets[view]||!phases[phase]||(view==='well'&&!assets['sky-mask']))return false;
       t=((t%duration)+duration)%duration;
       g.save();g.setTransform(g.canvas.width/W,0,0,g.canvas.height/H,0,0);g.imageSmoothingEnabled=false;
       const img=assets[view];g.drawImage(img,0,0,W,H);
@@ -79,13 +80,23 @@
       particles(g,t,view);g.restore();return true;
     };
   }
-  let renderer=null,loading=false;
-  function load(){
-    if(loading||renderer||!root.document)return;loading=true;
-    Promise.all(images.map(name=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve([name,i]);i.onerror=reject;i.src='workspace/well/'+name+(name==='sky-mask'?'.png':'.webp')}))).then(entries=>{
-      renderer=makeRenderer(Object.fromEntries(entries),(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c});
-      root.document.dispatchEvent(new Event('max-note-well-art-ready'));
-    }).catch(()=>{root.document.dispatchEvent(new Event('max-note-well-art-failed'))});
+  const assets={}, states={};let renderer=null;
+  const needed=view=>view==='well'?['well','sky-mask']:[view];
+  function notify(){root.document.dispatchEvent(new Event('max-note-well-art-change'))}
+  function loadOne(name){
+    if(!images.includes(name)||states[name]||!root.document)return;
+    states[name]='loading';const i=new Image();
+    i.onload=()=>{assets[name]=i;states[name]='ready';notify()};
+    i.onerror=()=>{states[name]='failed';notify()};
+    i.src=assetURL(name);
   }
-  root.MaxNoteWellArt={duration,makeRenderer,draw(ctx,view,phase,t){if(!renderer){load();return false}return renderer(ctx,view,phase,t)}};
+  function state(view){const ss=needed(view).map(n=>states[n]);return ss.includes('failed')?'failed':ss.every(v=>v==='ready')?'ready':'loading'}
+  function draw(ctx,view,phase,t){
+    needed(view).forEach(loadOne);
+    if(state(view)!=='ready')return false;
+    if(!renderer)renderer=makeRenderer(assets,(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c});
+    return renderer(ctx,view,phase,t);
+  }
+  function retry(view){needed(view).forEach(n=>{if(states[n]==='failed')delete states[n];loadOne(n)})}
+  root.MaxNoteWellArt={duration,makeRenderer,draw,state,retry,assetURL};
 })(typeof window!=='undefined'?window:globalThis);
