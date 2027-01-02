@@ -1,0 +1,21 @@
+[data-theme="well"]{color-scheme:dark;--ink:#e6f6e9;--muted:#b7d0c1;--accent:#b9e8c5;--accent-contrast:#12271f;--bg:#081b1b;--line:#34594d;--panel:#132c29;--danger:#ffb4a1;--header:#142c29;--field-bg:#172f2c;--input-line:#5c8171;--pill-bg:#23473b;--pill-text:#d6f5de;--active-bg:#2b5245;--active-line:#9ac8ad;--edit-bg:#102825;--focus-ring:#e3f7b5;--notice:#bae9c1;--shadow:0 6px 0 #081615}
+#well-world{display:none}
+[data-theme="well"] #well-world{display:block;margin:0 0 20px;border:1px solid #456e5c;border-radius:12px;overflow:hidden;background:#102722;box-shadow:0 5px 0 #071715}
+[data-theme="well"] .season-world{display:none}
+.well-view{position:relative;isolation:isolate;overflow:hidden;height:clamp(260px,38vw,430px);background:#071819}
+#well-canvas{position:absolute;width:100%;height:100%;inset:0;object-fit:cover;image-rendering:pixelated}
+.well-caption{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:end;gap:10px;padding:32px 16px 15px;background:linear-gradient(transparent,#061312db 44%,#061312f5);color:#e8f6e9}
+.well-caption h2{font-size:clamp(1.3rem,4vw,2.1rem);line-height:1.12;margin:0;color:#f1f9e8;letter-spacing:-.04em;text-shadow:2px 2px #071a18}
+.well-caption p{margin:5px 0 0;font-size:12px;color:#d7ebdf}
+.well-caption .well-kicker{font:700 10px ui-monospace,monospace;letter-spacing:.09em;color:#bde9b8;margin-bottom:5px}
+#well-sound{flex:none;background:#173b35;color:#e5f8e7;border:1px solid #6b9d87;border-radius:8px;padding:8px;font-size:12px;min-height:44px;white-space:nowrap}
+#well-sound[aria-pressed=true]{color:#123226;background:#b9e8c5}
+.well-route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px}
+.well-route button{min-height:44px;padding:7px 4px;font-size:12px;color:#d8e9dd;background:#183b32;border-color:#436e5b;border-radius:7px;white-space:normal}
+.well-route button[aria-pressed=true]{color:#10271e;background:#b9e8c5;border-color:#e2f8be;font-weight:700}
+#well-reminder{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:11px 16px;border-top:1px solid #456e5c;color:#e9f7da}
+#well-reminder[hidden]{display:none}
+#well-next{margin:4px 0;color:#c5ddc7;overflow-wrap:anywhere}
+#well-today{min-height:44px}
+.well-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:420px){.well-view{height:310px}.well-route{grid-template-columns:repeat(2,minmax(0,1fr))}.well-caption{padding-inline:11px}.well-caption .well-kicker{font-size:9px}.well-caption p{max-width:205px}}

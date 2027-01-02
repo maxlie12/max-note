@@ -23,6 +23,7 @@ jobs:
           node --check appearance.js
           node --check workspace.js
           node --check seasons.js
+          node --check well-world.js
           node --test scripts/seasons.test.cjs
           node --test scripts/workspace.test.cjs
           node --test scripts/world.test.cjs
@@ -51,4 +52,5 @@ jobs:
           python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/max-note-smoke-http.log 2>&1 &
           node scripts/browser-smoke.cjs
           node scripts/garden.cjs
+          node scripts/well-world.cjs
 
