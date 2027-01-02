@@ -179,7 +179,7 @@
     if(!visible())return;
     draw(0);if(!frame&&animated())frame=requestAnimationFrame(tick);
   }
-  function updateReminder(){const title=$('desk-next-title')?.textContent?.trim();$('well-next').textContent=title&&title!=='Chưa có việc ưu tiên'?'Bước tiếp theo: '+title:'Chưa có việc ưu tiên. Chọn một việc cho hôm nay.'}
+  function updateReminder(){const title=$('desk-next-title')?.textContent?.trim();$('well-next').textContent=title&&!['Chưa có việc ưu tiên','Chưa có việc sẵn sàng'].includes(title)?'Bước tiếp theo: '+title:'Chưa có việc ưu tiên. Chọn một việc cho hôm nay.'}
   $('well-today').addEventListener('click',()=>{document.querySelector('[data-tab="today"]').click();$('desk-next-open').scrollIntoView({block:'center',behavior:animated()?'smooth':'auto'});$('desk-next-open').focus({preventScroll:true})});
   document.querySelectorAll('[data-well-scene]').forEach(b=>b.addEventListener('click',()=>{
     if(!titles[b.dataset.wellScene])return;
@@ -202,10 +202,10 @@
     function event(){
       if(audio!==state||ac.state!=='running')return;
       const now=ac.currentTime,osc=ac.createOscillator(),g=ac.createGain(),water=view==='well'||view==='cave';
-      const f=water?440+Math.random()*700:1800+Math.random()*1100, duration=water?.24:.07;
-      osc.frequency.setValueAtTime(f,now);osc.frequency.exponentialRampToValueAtTime(f*(water?.35:.85),now+duration);
-      g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(water?.15:.025,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+duration);
-      osc.connect(g);g.connect(master);osc.start(now);osc.stop(now+duration+.02);state.timer=setTimeout(event,water?(view==='cave'?280:900)+Math.random()*1700:2200+Math.random()*2200)
+      const bell=view==='bell', f=water?440+Math.random()*700:bell?420:1800+Math.random()*1100, duration=water?.24:bell?1.2:.07;
+      osc.frequency.setValueAtTime(f,now);osc.frequency.exponentialRampToValueAtTime(f*(water?.35:bell?.985:.85),now+duration);
+      g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(water?.15:bell?.035:.025,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+duration);
+      osc.connect(g);g.connect(master);osc.start(now);osc.stop(now+duration+.02);state.timer=setTimeout(event,water?(view==='cave'?280:900)+Math.random()*1700:bell?9000+Math.random()*9000:2200+Math.random()*2200)
     }
     state.timer=setTimeout(event,250);return state;
   }
