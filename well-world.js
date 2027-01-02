@@ -13,7 +13,7 @@
   function draw(t){
     const key=view+phase,art=window.MaxNoteWellArt;
     // Never render the old low-detail painting while waiting for the detailed art.
-    if(poster.dataset.scene!==view){poster.dataset.scene=view;poster.src=art?.assetURL(view)||'workspace/well/'+view+'.webp?rev=20270102-2'}
+    if(poster.dataset.scene!==view){poster.hidden=true;poster.dataset.scene=view;poster.src=art?.assetURL(view)||'workspace/well/'+view+'.webp?rev=20270102-2'}
     if(art?.draw(ctx,view,phase,t)){
       cached=key;canvas.dataset.phase=phase;canvas.dataset.scene=view;canvas.dataset.art='ready';loading.hidden=true;return true
     }
@@ -22,6 +22,7 @@
     retry.hidden=canvas.dataset.art!=='failed';
     return false
   }
+  poster.addEventListener('load',()=>{if(poster.dataset.scene===view&&poster.currentSrc===poster.src)poster.hidden=false});
   retry.addEventListener('click',()=>{window.MaxNoteWellArt?.retry(view);sync()});
   const on=()=>root.dataset.theme==='well'&&!document.hidden;
   const visible=()=>on()&&scene.getBoundingClientRect().bottom>0&&scene.getBoundingClientRect().top<innerHeight;

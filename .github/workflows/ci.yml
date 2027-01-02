@@ -25,6 +25,9 @@ jobs:
           node --check seasons.js
           node --check well-world.js
           node --check well-art.js
+          node --check studio-motion.js
+          node --check living.js
+          node --test scripts/studio-motion.test.cjs
           node --test scripts/seasons.test.cjs
           node --test scripts/workspace.test.cjs
           node --test scripts/world.test.cjs
@@ -54,4 +57,12 @@ jobs:
           node scripts/browser-smoke.cjs
           node scripts/garden.cjs
           node scripts/well-world.cjs
+          node scripts/visual-v3.cjs
+      - name: Save synthetic visual verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: max-note-visual-v3
+          path: visual-checks/
+          if-no-files-found: ignore
 
