@@ -262,9 +262,36 @@
     ctx.save();ctx.translate(entity.x,entity.y);
     rect(-28,-13,56,21,kind==='cat'?'#937374':'#aa7350');rect(-24,-10,48,15,'#e5bb8a');ctx.restore();
   }
+  const motion=window.MaxNoteMotion, detailed={};
+  const ready=name=>Boolean(detailed[name]?.complete&&detailed[name].naturalWidth);
+  function art(name,src){if(!detailed[name]){const img=detailed[name]=new Image();img.onload=()=>{paint();paintProfiles()};img.src=src}return detailed[name]}
+  function paintProfiles(){
+    if(!friends||!motion)return;
+    for(const species of ['cat','dog']){
+      const canvas=document.querySelector('#'+species+'-profile canvas');
+      if(!canvas||!ready(species))continue;
+      canvas.width=96;canvas.height=72;const p=canvas.getContext('2d');
+      p.clearRect(0,0,96,72);
+      if(species==='cat')motion.atlas(p,detailed.cat,4,3,180,112,48,66,59,-1);
+      else motion.image(p,detailed.dog,48,66,56,-1)
+    }
+  }
+  if(motion){
+    art('cat','workspace/v3/cat-cycle.webp');if(!room){art('dog','workspace/v3/dog.webp');art('poses','workspace/v3/garden-poses.webp');art('walk-explorer','workspace/v3/walk-explorer.webp')}
+  }
   function drawActor(entity,mode,place){
     ctx.save();ctx.translate(entity.x,entity.y);
     const s=(place==='garden'?3.05:4.10)*(.88+entity.y/world.H*.15);
+    if(motion&&ready('poses')){
+      const poseIndex={idle:0,walk:1,water:2,read:3,work:4,typing:4,tea:5,shelter:5,stroke:6,fetch:6,build:7,nap:8,sleep:8,cheer:0}[mode]??0;
+      const dir=entity.dir===1?1:-1,moving=mode==='walk'||entity.path?.length>0,hh=s*20;
+      motion.shadow(ctx,0,0,hh*.23,hh*.055);
+      if(moving&&ready('walk-explorer'))motion.atlas(ctx,detailed['walk-explorer'],Math.floor(t*8)%4,4,160,208,0,0,hh*1.06,dir);
+      else motion.atlas(ctx,detailed.poses,poseIndex,3,208,216,0,mode==='cheer'?-Math.abs(Math.sin(t*4))*4:0,hh*1.10,dir);
+      if(mode==='water'){for(let i=0;i<6;i++){let p=(t*1.8+i*.16)%1;rect((dir===1?1:-1)*(s*9+p*9),-s*7+p*s*7,1.5,3,'#a2e8ffbb')}}
+      if(mode==='build')for(let i=0;i<4;i++){let q=(t*3+i*.25)%1;rect((dir===1?1:-1)*(hh*.22+q*8),-hh*.15-q*8,1,1,'#ffe184')}
+      ctx.restore();return;
+    }
     ctx.scale(s,s);
     if(mode==='sleep'||mode==='nap'){
       rect(-15,-3,31,5,'#482d3966');rect(-15,-4,31,5,'#b36e4b');rect(-13,-5,27,2,'#ffc896');
@@ -281,8 +308,16 @@
   }
   function drawAnimal(entity,species,state,ball){
     ctx.save();ctx.translate(entity.x,entity.y);
-    ctx.scale(2.8,2.8);
-    pet(species==='cat'?cat:dog,0,0,entity.dir,state==='walk',state==='walk'?'idle':state);
+    if(motion&&ready(species)&&!(species==='dog'&&state==='sleep')){
+      const direction=entity.dir===1?1:-1,h=species==='cat'?35:38;
+      motion.shadow(ctx,0,0,h*.54,h*.09);
+      if(species==='cat')motion.atlas(ctx,detailed.cat,state==='sleep'?5:state==='walk'?Math.floor(t*8)%4:4,3,180,112,0,0,h,direction);
+      else motion.image(ctx,detailed.dog,0,state==='walk'?-Math.round(Math.abs(Math.sin(t*6))*2):0,h,direction);
+      ctx.scale(2.8,2.8);
+    }else{
+      ctx.scale(2.8,2.8);
+      pet(species==='cat'?cat:dog,0,0,entity.dir,state==='walk',state==='walk'?'idle':state);
+    }
     if(state==='pet'||(state==='near'&&Math.floor(t)%7===0)){
       heart(0,-13-Math.floor(t*2)%2);
     }
@@ -438,17 +473,27 @@
     }
     ctx.restore();
   }
-  const studioCat=room?new Image():null;
-  if(studioCat){studioCat.onload=()=>paint();studioCat.src='workspace/studio/cat.webp'}
-  function studioPet(w,h) {
-    if(!studioCat?.complete||!studioCat.naturalWidth)return;
-    const night=root.dataset.seasonLight==='night',walk=Math.sin(t*.45);
-    const x=w*(night?.83:.81+walk*.055),y=h*.89,hh=h*.10,ww=hh*studioCat.naturalWidth/studioCat.naturalHeight;
-    ctx.save();ctx.translate(Math.round(x),Math.round(y));
-    const shadow=ctx.createRadialGradient(0,0,0,0,0,ww*.43);shadow.addColorStop(0,'#38211988');shadow.addColorStop(1,'#38211900');
-    ctx.save();ctx.scale(1,.19);ctx.fillStyle=shadow;ctx.beginPath();ctx.ellipse(0,0,ww*.43,ww*.43,0,0,Math.PI*2);ctx.fill();ctx.restore();
-    const facing=night?1:Math.cos(t*.45)>0?-1:1,bob=night?0:Math.round(Math.abs(Math.sin(t*5))*h*.003);
-    ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(studioCat,-ww/2,-hh-bob,ww,hh);ctx.restore();
+  function studioActors(w,h) {
+    if(!motion)return;
+    const element=room.querySelector('#desk-companion'),role=element?.dataset.actor||'explorer';
+    const valid=['explorer','samurai','witch','knight'].includes(role)?role:'explorer';
+    const standing=art('stand-'+valid,'workspace/studio/'+valid+'.webp'),walk=art('walk-'+valid,'workspace/v3/walk-'+valid+'.webp');
+    const a=motion.actorAt(t),c=motion.catAt(t,root.dataset.seasonLight==='night');
+    const canShow=ready('stand-'+valid)&&ready('walk-'+valid);
+    room.dataset.lifeReady=String(canShow);
+    room.dataset.actorState=a.walk?'walk':'idle';room.dataset.catState=c.walk?'walk':c.frame===5?'sleep':'rest';
+    room.dataset.actorX=a.x.toFixed(4);room.dataset.catX=c.x.toFixed(4);
+    if(canShow){
+      const x=w*a.x,y=h*.885,hh=h*.293,mood=element?.dataset.mood;
+      motion.shadow(ctx,x,y,h*.064,h*.014);
+      if(a.walk)motion.atlas(ctx,walk,a.frame,4,160,208,x,y,hh*1.055,a.dir);
+      else motion.image(ctx,standing,x,y-(mood==='celebrate'?Math.abs(Math.sin(t*7))*h*.012:0),hh,a.dir);
+    }
+    if(ready('cat')){
+      const x=w*c.x,y=h*.90,hh=h*.116;
+      motion.shadow(ctx,x,y,h*.065,h*.014,.40);
+      motion.atlas(ctx,detailed.cat,c.frame,3,180,112,x,y,hh,c.dir)
+    }
   }
   function studio(w,h) {
     const season = root.dataset.season;
@@ -475,7 +520,7 @@
       rect(x+2,y-flap,2,1,ink);
     }
     ctx.restore();
-    studioPet(w,h);
+    studioActors(w,h);
     if(room.querySelector('[data-mood="celebrate"]')) heart(w*.65,h*.55);
   }
   function paint() {

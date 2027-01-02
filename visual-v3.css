@@ -1,0 +1,52 @@
+/* Max Note · one coherent cozy pixel visual language, all tasks remain local. */
+[data-max-surface="desk"],[data-max-surface="command"],[data-max-surface="clarity"]{--art-studio:url("workspace/studio/room.webp");--art-command:url("workspace/v3/command.webp");--art-journal:url("workspace/v3/review.webp");--art-portal:url("workspace/well/portal.webp");--art-cave:url("workspace/well/cave.webp");--art-bell:url("workspace/well/bell.webp")}
+[data-theme="well"] body[data-max-surface="command"],[data-theme="well"] body[data-max-surface="clarity"]{color-scheme:dark;--ink:#e6f6e9;--muted:#b7d0c1;--accent:#b9e8c5;--accent-contrast:#12271f;--bg:#081b1b;--line:#34594d;--panel:#132c29;--danger:#ffb4a1;--header:#142c29;--field-bg:#172f2c;--input-line:#5c8171;--pill-bg:#23473b;--pill-text:#d6f5de;--active-bg:#2b5245;--active-line:#9ac8ad;--edit-bg:#102825;--focus-ring:#e3f7b5;--notice:#bae9c1;--shadow:0 6px 0 #081615}
+[data-theme="cozy"] body[data-max-surface="command"],[data-theme="cozy"] body[data-max-surface="clarity"]{--ink:#32263f;--muted:#6e596c;--accent:#794d87;--accent-contrast:#fff;--bg:#f4e7df;--line:#e4c9bd;--panel:#fff3e5;--field-bg:#fff9f0;--input-line:#c6aab7;--edit-bg:#ffefe4;--header:#372740;--focus-ring:#c397d4;--pill-bg:#eee0f1;--pill-text:#5e4068;--active-bg:#f1e4f3;--active-line:#ab86b8;--shadow:0 4px 0 #b992a43d}
+.workspace-links{display:flex;gap:8px;padding:10px 12px;justify-content:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.workspace-links a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:7px 14px;background:var(--field-bg);border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:13px;font-weight:650;text-decoration:none;text-align:center}
+.workspace-links a[aria-current="page"]{background:var(--active-bg);border-color:var(--active-line);box-shadow:inset 0 -2px var(--active-line);font-weight:800}
+.workspace-links a:hover{border-color:var(--accent)}
+.workspace-links a:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+@media(max-width:510px){.workspace-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.workspace-links a{padding:6px 5px;min-width:0;overflow-wrap:anywhere}}
+/* Mini landscapes identify workflows without obscuring data. */
+#pane-today{--max-art:var(--art-studio)}#pane-inbox{--max-art:var(--art-journal)}#pane-focus{--max-art:var(--art-cave)}#pane-projects{--max-art:var(--art-portal)}#pane-hub,#pane-office{--max-art:var(--art-command)}#pane-review{--max-art:var(--art-journal)}
+.max-panel-hero,.screen-banner,#pane-office .arc-banner{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:center;min-height:115px;padding:16px 19px;color:#fff3db;background:#172b2a;background-image:linear-gradient(90deg,#132b2bee 0%,#132b2bcc 48%,#132b2b24 100%),var(--max-art,var(--art-studio));background-size:cover;background-position:center 53%;border:1px solid #819c88;border-radius:11px;box-shadow:0 4px 0 #142c292b;margin:0 0 13px}
+.max-panel-hero .max-kicker,.screen-banner .screen-kicker,#pane-office .arc-banner .arc-kicker{color:#e5d8aa;letter-spacing:.11em;font:750 10px/1.5 ui-monospace,monospace;margin:0 0 4px}
+.max-panel-hero h2,.screen-banner h2,#pane-office .arc-banner .arc-title{margin:0;color:#fff9e6;font-size:clamp(20px,3.5vw,28px);font-weight:800;line-height:1.15;text-shadow:0 2px #10221e}
+.max-panel-hero p,.screen-banner p:last-child,#pane-office .arc-banner p:last-child{color:#f1ecdb;font-size:12px;line-height:1.45;margin:6px 0 0;max-width:69%}
+.max-panel-hero:after,.screen-banner:after,#pane-office .arc-banner:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 50%,#ffe9aa11 72%,transparent 90%);z-index:-1}
+[data-max-surface="clarity"] .max-panel-hero{min-height:95px;background-image:linear-gradient(90deg,#172621ed 0%,#172621a3 58%,#17262120 100%),var(--max-art,var(--art-studio));box-shadow:none}
+[data-desk-motion="full"] body[data-max-surface="desk"] .max-panel-hero:after{animation:max-breath 8s ease-in-out infinite alternate}
+@keyframes max-breath{to{opacity:.22}}
+@media(prefers-reduced-motion:reduce){.max-panel-hero:after,.screen-banner:after{animation:none!important}}
+@media(max-width:510px){.max-panel-hero,.screen-banner,#pane-office .arc-banner{min-height:99px;padding:12px 14px}.max-panel-hero p,.screen-banner p:last-child,#pane-office .arc-banner p:last-child{max-width:90%;text-shadow:0 1px #122b28}}
+/* The new stage draws the two independently moving actors with the same camera and floor. */
+.scene-art[data-life-ready="true"] .scene-companion:before,.scene-art[data-life-ready="true"] .scene-companion:after{visibility:hidden}
+.scene-art canvas{z-index:1}.scene-art:after{z-index:2}
+[data-max-surface="desk"] .nav-landscape{height:132px;background-image:url("workspace/well/portal.webp");background-position:center center;border:1px solid #78978599;opacity:1;box-shadow:inset 0 0 14px #162c28}
+[data-max-surface="desk"] .desk-aside-note img{aspect-ratio:3/2;object-fit:cover;border-radius:8px}
+[data-max-surface="desk"] .desk-shell .card,[data-max-surface="command"] .card,[data-max-surface="clarity"] .card{border-radius:12px;box-shadow:0 3px 0 #101a1b22,var(--shadow)}
+[data-max-surface="desk"] .desk-card-heading>span{display:inline-grid;place-items:center;min-width:28px;min-height:28px;border:1px solid var(--line);background:var(--pill-bg);color:var(--accent);border-radius:7px;font-size:16px}
+[data-max-surface="desk"] .desk-overview .card{overflow:hidden}
+.desk-focus-overview{--max-thumb:var(--art-cave)}.desk-next{--max-thumb:var(--art-portal)}.desk-review-short{--max-thumb:var(--art-journal)}
+[data-max-surface="desk"] .desk-overview .card:before{content:"";display:block;height:45px;margin:calc(-1 * var(--card-pad,12px)) calc(-1 * var(--card-pad,12px)) 10px;background-image:linear-gradient(0deg,#132b2b33,transparent),var(--max-thumb);background-size:cover;background-position:center 55%;border-bottom:1px solid var(--line)}
+[data-max-surface="desk"] .desk-project-tile,[data-max-surface="command"] #pane-office .office-room{overflow:hidden;border-radius:10px;--max-thumb:var(--art-studio)}
+.desk-project-tile[data-project="freelance"],#pane-office .office-room[data-project="freelance"]{--max-thumb:var(--art-portal)}
+.desk-project-tile[data-project="atlas"],#pane-office .office-room[data-project="atlas"]{--max-thumb:var(--art-command)}
+.desk-project-tile[data-project="personal"],#pane-office .office-room[data-project="personal"]{--max-thumb:var(--art-journal)}
+[data-max-surface="desk"] .desk-project-tile:before,[data-max-surface="command"] #pane-office .office-room:before{content:"";display:block;width:100%;height:42px;background-image:var(--max-thumb);background-size:cover;background-position:center 55%;border-radius:5px;box-shadow:inset 0 -2px #122b2644}
+[data-max-surface="command"] #pane-office .office-room:before{height:64px;margin-bottom:8px}
+[data-max-surface="desk"] .desk-hub-core{background:linear-gradient(90deg,#172c29e8,#172c29a6),var(--art-command) center/cover;color:#fff3da;border-color:#7e9e84}
+[data-max-surface="desk"] .desk-timer-ring{box-shadow:0 0 0 4px var(--edit-bg),0 0 25px #81c9b52a}
+[data-max-surface="desk"] .task,[data-max-surface="command"] .task,[data-max-surface="clarity"] .task{border-radius:8px;border-left-width:3px}
+[data-max-surface="command"] .pixel-avatar,[data-max-surface="clarity"] .pixel-avatar{border-color:var(--line)}
+[data-max-surface="garden"] .paper{border:2px solid #815d3d;border-radius:12px;background:linear-gradient(110deg,#f7e3b9f5,#ffefd2f5 50%,#f4dcaaf5);box-shadow:0 4px 0 #47311f66,inset 0 1px #fff9df;outline:1px solid #f7e1af66;color:#4a3829}
+[data-max-surface="garden"] .paper h2{background:linear-gradient(120deg,#355a45,#2d4638);color:#fff5d5;border-radius:8px 8px 3px 3px;box-shadow:none;text-shadow:none;letter-spacing:.03em}
+[data-max-surface="garden"] header button,[data-max-surface="garden"] header a,[data-max-surface="garden"] nav button,[data-max-surface="garden"] header time{border:2px solid #9c8057;border-radius:8px;background:#f9e6bb;color:#493b2b;box-shadow:0 3px 0 #44321f77}
+[data-max-surface="garden"] #start,[data-max-surface="garden"] #save,[data-max-surface="garden"] .tabs [aria-pressed="true"]{background:#365c48;color:#fff8dc;border-color:#547a57}
+[data-max-surface="garden"] .profiles section{background:#fff5d9;border-color:#b39b72;border-radius:10px}
+[data-max-surface="garden"] .profiles canvas{background:linear-gradient(140deg,#e4e3b8,#b9d1ad)}
+[data-max-surface="garden"] .rhythm{background:#e4ecd2;border-color:#86a276}
+@media(max-width:800px) and (min-height:541px){[data-max-surface="garden"] #garden-life{border-color:#719078;box-shadow:0 4px 0 #21362988;border-radius:12px}}
+/* The poster changes only when its new resource has actually loaded. */
+#well-poster[hidden]{visibility:hidden}
