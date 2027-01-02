@@ -17,6 +17,7 @@ const {chromium}=require('playwright');
    for(const name of ['cave','portal','bell']){
     await page.locator('[data-well-scene="'+name+'"]').click();
     assert.equal(await page.locator('[data-well-scene="'+name+'"]').getAttribute('aria-pressed'),'true');
+    await page.waitForFunction(n=>{const c=document.getElementById('well-canvas');return c.dataset.art==='ready'&&c.dataset.scene===n},name);
     frames.add(await frame());
    }
    assert.equal(frames.size,4,'all four scenes must render different art');
@@ -60,5 +61,21 @@ const {chromium}=require('playwright');
    assert.deepEqual(errors,[]);
    await context.close();console.log('PASS ambient world '+width+'px: four scenes, four phases, sound lifecycle, reduced motion, theme persistence, no overflow');
   }
+  const slow=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'}),page=await slow.newPage();
+  let release;const gate=new Promise(r=>{release=r});
+  await page.route('**/sky-mask.png?*',async route=>{await gate;await route.continue()});
+  await page.goto('http://127.0.0.1:4173/?theme=well',{waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('#well-canvas').getAttribute('data-art'),'loading');
+  assert.equal(await page.locator('#well-canvas').isVisible(),false);
+  assert.equal(await page.locator('#well-loading').isVisible(),true);
+  release();await page.waitForFunction(()=>document.getElementById('well-canvas').dataset.art==='ready');
+  assert.equal(await page.locator('#well-loading').isVisible(),false);
+  // One failed scene cannot block access to any other scene.
+  await page.route('**/cave.webp?*',route=>route.abort());
+  await page.locator('[data-well-scene=cave]').click();await page.waitForFunction(()=>document.getElementById('well-canvas').dataset.art==='failed');
+  assert.equal(await page.locator('#well-canvas').isVisible(),false);assert.equal(await page.locator('#well-retry').isVisible(),true);
+  await page.unroute('**/cave.webp?*');await page.locator('#well-retry').click();await page.waitForFunction(()=>document.getElementById('well-canvas').dataset.art==='ready');
+  await page.locator('[data-well-scene=portal]').click();await page.waitForFunction(()=>document.getElementById('well-canvas').dataset.scene==='portal'&&document.getElementById('well-canvas').dataset.art==='ready');
+  await slow.close();console.log('PASS slow/failing artwork: no procedural flash, independent scene loading, retry');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
