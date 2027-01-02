@@ -1,0 +1,3 @@
+# Studio v2
+New original detailed 3:2 pixel-art studio, four transparent avatar variants and detailed pet art. Character feet anchored on the floor at 88.5% of scene height, independent contact shadow and subtle mood animation; background and sprite share the same unwarped aspect and scene-wide time-of-day lighting. The existing actor and motion settings still work, and the cat is rendered inside the studio stage. Existing garden/avatar mechanics elsewhere unchanged. No task data changes, no remote asset dependency.
+Acceptance: browser 320/390/1280 verifies image assets, aspect, actor placement, motion-off/reduced motion, unchanged task behavior. Actual iOS Safari visual review remains manual.

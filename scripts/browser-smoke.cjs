@@ -190,6 +190,15 @@ async function workspaceScenario(browser,width) {
  await tab(page,'hub');assert.match(await page.locator('#desk-hub-grid').textContent(),/1\/1 xong/);
  await addTask(page,'Draft A '+width,'main');await addTask(page,'Draft B '+width,'main');await tab(page,'focus');const select=page.locator('#desk-task-select');await select.selectOption({label:'Draft A '+width});await page.locator('#desk-scratch').fill('Nháp A');await select.selectOption({label:'Draft B '+width});assert.equal(await page.locator('#desk-scratch').inputValue(),'');await page.locator('#desk-scratch').fill('Nháp B');await select.selectOption({label:'Draft A '+width});assert.equal(await page.locator('#desk-scratch').inputValue(),'Nháp A');await page.locator('#desk-settings').click();await page.locator('#desk-actor-choice').selectOption('witch');await page.locator('#desk-motion-choice').selectOption('off');await page.reload();
  assert.equal(await page.locator('#desk-companion').getAttribute('data-actor'),'witch');
+ const studio=await page.locator('.scene-art').evaluate(el=>{const r=el.getBoundingClientRect(),actor=el.querySelector('.scene-companion'),a=actor.getBoundingClientRect();return {bg:getComputedStyle(el).backgroundImage,sprite:getComputedStyle(actor,'::after').backgroundImage,ratio:r.width/r.height,feet:(a.bottom-r.top)/r.height,animation:getComputedStyle(actor,'::after').animationName,shadow:getComputedStyle(actor,'::before').content}});
+ assert.match(studio.bg,/workspace\/studio\/room\.webp/);
+ assert.match(studio.sprite,/workspace\/studio\/witch\.webp/);
+ assert.ok(Math.abs(studio.ratio-1.5)<.05,'studio uses unwarped room aspect ratio');
+ assert.ok(Math.abs(studio.feet-.885)<.025,'character stays grounded in scene coordinates');
+ assert.equal(studio.animation,'none');assert.notEqual(studio.shadow,'none');
+ const loaded=await page.evaluate(async()=>{const paths=['room','explorer','samurai','witch','knight','cat'];return Promise.all(paths.map(n=>new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img.naturalWidth>0&&img.naturalHeight>0);img.onerror=()=>resolve(false);img.src='workspace/studio/'+n+'.webp'})))});
+ assert.ok(loaded.every(Boolean),'all detailed studio assets load');
+
  assert.equal(await page.locator('html').getAttribute('data-desk-motion'),'off');await page.locator('#desk-settings').click();await page.locator('#season-choice').selectOption('autumn');await page.locator('#season-light').selectOption('night');await page.reload();assert.equal(await page.locator('html').getAttribute('data-season'),'autumn');assert.equal(await page.locator('html').getAttribute('data-season-light'),'night');assert.equal(await page.locator('.season-edge i').first().evaluate(e=>getComputedStyle(e).animationName),'none');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  assert.deepEqual(errors,[]);await context.close();console.log('PASS workspace '+width);
