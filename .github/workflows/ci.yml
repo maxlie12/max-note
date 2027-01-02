@@ -24,6 +24,7 @@ jobs:
           node --check workspace.js
           node --check seasons.js
           node --check well-world.js
+          node --check well-art.js
           node --test scripts/seasons.test.cjs
           node --test scripts/workspace.test.cjs
           node --test scripts/world.test.cjs

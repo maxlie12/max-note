@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id), root=document.documentElement;
   const canvas=$('well-canvas'), scene=$('well-world');
   if(!canvas || !scene) return;
-  const ctx=canvas.getContext('2d',{alpha:false}), W=canvas.width,H=canvas.height;
+  const ctx=canvas.getContext('2d',{alpha:false}), W=384,H=240;
   if(!ctx) return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const titles={well:['Giếng Nguyện Ước','Nhìn trời qua những viên đá phủ rêu.'],cave:['Hang Thủy Tinh','Dòng thác nhỏ chảy qua những tầng đá phát sáng.'],portal:['Cổng Rừng','Một lối đi tới miền bình yên ở phía bên kia.'],bell:['Chuông Bình Yên','Chậm lại, nhớ một việc quan trọng rồi bước tiếp.']};
@@ -163,6 +163,8 @@
   }
   function draw(t){
     const p=palette[phase],key=view+phase;
+    if(window.MaxNoteWellArt?.draw(ctx,view,phase,t)){cached=key;canvas.dataset.phase=phase;canvas.dataset.scene=view;canvas.dataset.art='ready';return}
+    ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
     if(cached!==key){tg.clearRect(0,0,W,H);if(view==='well')wellWall(tg,p);else if(view==='cave')caveBase(tg,p);else forest(tg,p,view==='portal');cached=key}
     if(view==='well')wellFrame(ctx,p,t);else if(view==='cave')caveFrame(ctx,p,t);else if(view==='portal')portalFrame(ctx,p,t);else bellFrame(ctx,p,t);
     for(const [x,y,s,r] of motes){const xx=x+Math.sin(s+t*.38)*8,yy=(y+H-t*(1+r*3)%H)%H;ctx.globalAlpha=.26+.53*(.5+.5*Math.sin(t+s));fill(ctx,view==='cave'?'#a9e9ff':'#e4f4a7',xx,yy,r>.92?2:1,1)}
@@ -218,6 +220,7 @@
     finally{pending=false}
   });
   new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-theme','data-season-light','data-desk-motion']});
+  document.addEventListener('max-note-well-art-ready',()=>{if(on()){draw(0);sync()}});
   reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
   window.addEventListener('pagehide',()=>{stopSound();if(frame)cancelAnimationFrame(frame);frame=0});
   window.addEventListener('pageshow',sync);window.addEventListener('resize',sync,{passive:true});

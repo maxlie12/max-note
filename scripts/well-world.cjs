@@ -9,6 +9,7 @@ const {chromium}=require('playwright');
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:4173/?theme=well');
    await page.locator('#well-world').waitFor();
+   await page.waitForFunction(()=>document.getElementById('well-canvas').dataset.art==='ready');
    assert.equal(await page.locator('html').getAttribute('data-theme'),'well');
    assert.equal(await page.locator('#well-sound').getAttribute('aria-pressed'),'false');
    const frame=()=>page.locator('#well-canvas').evaluate(c=>c.toDataURL());
@@ -49,6 +50,13 @@ const {chromium}=require('playwright');
    assert.equal(await page.locator('html').getAttribute('data-theme'),'well');
    assert.equal(await page.locator('html').getAttribute('data-season-light'),'night');
    assert.equal(await page.locator('#well-sound').getAttribute('aria-pressed'),'false');
+   await page.waitForFunction(()=>document.getElementById('well-canvas').dataset.art==='ready');
+   if(width===390){
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.locator('#desk-settings').click();await page.locator('#desk-motion-choice').selectOption('full');
+    await page.locator('#well-canvas').scrollIntoViewIfNeeded();
+    const initial=await frame();await page.waitForFunction(old=>document.getElementById('well-canvas').toDataURL()!==old,initial);
+   }
    assert.deepEqual(errors,[]);
    await context.close();console.log('PASS ambient world '+width+'px: four scenes, four phases, sound lifecycle, reduced motion, theme persistence, no overflow');
   }
